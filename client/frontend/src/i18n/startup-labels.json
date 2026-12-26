@@ -1,5 +1,8 @@
 {
   "zh-CN": {
+    "offlineTitle": "未能安装随包资源",
+    "offlineError": "请检查完整包是否解压齐全、数据目录权限和磁盘空间，然后重新打开 Jeemi。也可以继续进入主页设置，手动安装并选择 mihomo，再导入 GEO 数据库。",
+    "continue": "继续",
     "checking": "正在检查启动配置…",
     "failed": "启动未完成，请处理提示中的配置文件后重新打开 Jeemi。",
     "title": "Jeemi 配置文件错误",
@@ -20,6 +23,9 @@
     "migrationError": "未能完成配置工作区初始化或迁移：\n{{file}}\n\n原配置完整保留，没有被新配置覆盖。请检查配置内容、关联资源、访问权限和磁盘空间后重试。已完成的工作区不会被重复迁移覆盖。"
   },
   "en-US": {
+    "offlineTitle": "Bundled resources could not be installed",
+    "offlineError": "Check that the full archive was extracted completely, that the data directory is writable and that there is enough disk space. Reopen Jeemi to retry, or continue to Home settings to install and select mihomo and import the GEO databases manually.",
+    "continue": "Continue",
     "checking": "Checking startup configuration…",
     "failed": "Startup did not complete. Fix the configuration file shown in the dialog and reopen Jeemi.",
     "title": "Jeemi configuration file error",

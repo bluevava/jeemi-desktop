@@ -20,6 +20,7 @@ import {
   getBootstrapState,
   refreshRuntimeStatus,
   restartProxy,
+  restoreRuntimeDefaults,
   saveRuntimePreferences as persistRuntimePreferences,
   startProxy,
   stopProxy,
@@ -56,6 +57,7 @@ interface RuntimeStatusValue {
   restart: () => Promise<void>;
   removeAuthorization: () => Promise<void>;
   savePreferences: (input: RuntimePreferences) => Promise<RuntimePreferences>;
+  restorePreferences: () => Promise<RuntimePreferences>;
   setLogLevel: (level: LogLevel) => Promise<RuntimePreferences>;
   setOutboundMode: (mode: OutboundMode) => Promise<RuntimePreferences>;
 }
@@ -77,6 +79,7 @@ export function RuntimeStatusProvider({ children }: PropsWithChildren) {
     useState<RuntimePreferences | null>(null);
   const [preferencesLoading, setPreferencesLoading] = useState(true);
   const [preferencesBusy, setPreferencesBusy] = useState(false);
+  const pendingPreferenceWrites = useRef(0);
   const [preferencesError, setPreferencesError] = useState(false);
   const [liveDataReady, setLiveDataReady] = useState(false);
   const [removingAuthorization, setRemovingAuthorization] = useState(false);
@@ -238,12 +241,13 @@ export function RuntimeStatusProvider({ children }: PropsWithChildren) {
     } catch (error) { void message.error(t(authorizationErrorKey(error))); }
     finally { actionInFlight.current = false; setRemovingAuthorization(false); }
   }, [message, modal, refresh, t]);
-  const savePreferences = useCallback(
-    async (input: RuntimePreferences) => {
+  const commitPreferences = useCallback(
+    async (persist: () => Promise<RuntimePreferences>) => {
+      pendingPreferenceWrites.current++;
       setPreferencesBusy(true);
       setPreferencesError(false);
       try {
-        const saved = await persistRuntimePreferences(input);
+        const saved = await persist();
         setRuntimePreferences(saved);
         try {
           const runtime = await refreshRuntimeStatus();
@@ -260,10 +264,20 @@ export function RuntimeStatusProvider({ children }: PropsWithChildren) {
         setPreferencesError(true);
         throw error;
       } finally {
-        setPreferencesBusy(false);
+        // An earlier save may finish while another edit is still pending.
+        if (--pendingPreferenceWrites.current === 0) setPreferencesBusy(false);
       }
     },
     [],
+  );
+  const savePreferences = useCallback(
+    (input: RuntimePreferences) =>
+      commitPreferences(() => persistRuntimePreferences(input)),
+    [commitPreferences],
+  );
+  const restorePreferences = useCallback(
+    () => commitPreferences(restoreRuntimeDefaults),
+    [commitPreferences],
   );
   const setOutboundMode = useCallback(
     async (mode: OutboundMode) => {
@@ -299,6 +313,7 @@ export function RuntimeStatusProvider({ children }: PropsWithChildren) {
       restart,
       removeAuthorization,
       savePreferences,
+      restorePreferences,
       setLogLevel,
       setOutboundMode,
     }),
@@ -316,6 +331,7 @@ export function RuntimeStatusProvider({ children }: PropsWithChildren) {
       refresh,
       runtimePreferences,
       savePreferences,
+      restorePreferences,
       setLogLevel,
       setOutboundMode,
       start,

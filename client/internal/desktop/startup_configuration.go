@@ -18,6 +18,7 @@ type startupDialogLabels struct {
 	ErrorTitle, ReadError, DeleteError, OtherError                 string
 	RepairMessage, RepairConfirm, RepairError                      string
 	Unsupported, MigrationError                                    string
+	OfflineTitle, OfflineError, Continue                           string
 	Quit                                                           string
 }
 
@@ -80,6 +81,12 @@ func (a *App) InitializeClient(language string) error {
 			}
 			a.requestQuit(ctx)
 			return
+		}
+		// Offline installation is optional. Its failure must not enter the
+		// configuration repair dialog or prevent manual installation.
+		if err := service.PrepareOfflineInstall(preparationContext, a.dataDirectory, configurationDirectory); err != nil &&
+			preparationContext.Err() == nil && !a.quitRequested.Load() {
+			_ = dialogs.ShowError(ctx, labels.OfflineTitle, labels.OfflineError, labels.Continue)
 		}
 		// Publish the service only once. Exit cleanup must wait for initialization
 		// to finish so it cannot miss or race startup network recovery.

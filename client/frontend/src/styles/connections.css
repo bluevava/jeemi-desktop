@@ -5,7 +5,7 @@
   min-height: 360px;
   padding: 20px;
   border: 1px solid var(--color-border);
-  border-radius: 18px;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-soft);
 }
@@ -112,10 +112,10 @@
     34px;
   align-items: center;
   min-width: 0;
-  min-height: 70px;
-  padding: 11px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 13px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 68%, transparent);
+  border-radius: var(--radius-panel);
   background: var(--color-surface-muted);
   gap: 13px;
 }

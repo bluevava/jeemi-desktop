@@ -288,11 +288,11 @@
   display: grid;
   grid-template-columns: minmax(145px, 0.7fr) minmax(210px, 1.3fr);
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   min-width: 0;
-  padding: 15px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
+  padding: 13px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  border-radius: var(--radius-panel);
   background: var(--color-surface-muted);
 }
 
@@ -348,8 +348,8 @@
   gap: 10px;
   min-width: 0;
   padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 68%, transparent);
+  border-radius: var(--radius-panel);
   background: var(--color-surface-muted);
 }
 
@@ -392,6 +392,81 @@
   line-height: 1.5;
 }
 
+.runtime-dependent-block {
+  min-width: 0;
+  transition: opacity 150ms ease;
+}
+
+.runtime-dependent-block.is-inactive {
+  opacity: 0.55;
+}
+
+.runtime-dependent-block.is-inactive:hover,
+.runtime-dependent-block.is-inactive:focus-within {
+  opacity: 0.92;
+}
+
+.runtime-dns-resources-grid.is-dns-inactive > .runtime-dns-resource-editor:not(:last-child) {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+}
+
+.runtime-dns-resources-grid.is-dns-inactive > .runtime-dns-resource-editor:not(:last-child):hover,
+.runtime-dns-resources-grid.is-dns-inactive > .runtime-dns-resource-editor:not(:last-child):focus-within {
+  opacity: 0.94;
+}
+
+.runtime-yaml-inline-error {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
+  border-radius: var(--radius-control);
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+  font-size: var(--font-size-caption);
+}
+
+.runtime-yaml-inline-error-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.runtime-yaml-inline-error-body > .anticon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.runtime-yaml-inline-error-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.runtime-yaml-inline-error-copy strong {
+  color: var(--color-danger);
+  font-size: var(--font-size-caption);
+}
+
+.runtime-yaml-inline-error-copy span {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.runtime-yaml-inline-error-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
 .runtime-yaml-error {
   display: grid;
   gap: 8px;
@@ -423,7 +498,7 @@
   gap: 10px;
   padding: 13px 16px;
   border: 1px solid var(--color-positive-soft);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   background: var(--color-positive-soft);
   color: var(--color-positive);
 }

@@ -115,7 +115,21 @@ export interface MihomoControllerSession {
   secret: string;
 }
 
+export interface WindowsNetworkReport {
+  adapter: "" | "ready" | "unknown" | "absent" | "down" | "noAddress";
+  route: "" | "ready" | "manual" | "unknown" | "missing" | "different";
+  proxy: "off" | "managed" | "local" | "changed" | "stale" | "other" | "unknown" | "redirected" | "repairFailed" | "mismatch";
+  pac: "off" | "configured" | "unknown" | "auto";
+  listener: "ready" | "refused" | "unknown";
+  dns: WindowsNetworkReport["listener"] | "custom" | "off" | "resolved" | "failed";
+  https: "" | "passed" | "failed" | "skipped";
+  refresh: "" | "done" | "failed";
+  cache: "" | "done" | "failed";
+  retried: boolean;
+}
+
 export interface MihomoRuntimeStatus {
+  network?: WindowsNetworkReport;
   state: MihomoRuntimeState;
   desiredRunning: boolean;
   coreVersion: string;

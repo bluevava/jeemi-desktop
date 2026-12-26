@@ -5,6 +5,7 @@ import {
   enAuthorizationCleanupHelp,
 } from "./authorization";
 import { enMacNetwork, enMacNetworkHelp } from "./mac-network";
+import { enWindowsNetwork } from "./windows-network";
 import trayLabels from "../tray-labels.json";
 import recoveryLabels from "../recovery-labels.json";
 import startupLabels from "../startup-labels.json";
@@ -56,6 +57,8 @@ export const enUS = {
     start: "Start proxy",
     restart: "Restart proxy",
     stop: "Stop proxy",
+    restartShort: "Restart",
+    stopShort: "Stop",
     minimise: "Minimise",
     maximise: "Maximise or restore",
     close: "Hide to tray",
@@ -68,6 +71,7 @@ export const enUS = {
     traffic: "Live upload {{up}}, download {{down}}",
   },
   macNetwork: enMacNetwork,
+  windowsNetwork: enWindowsNetwork,
   authorization: enAuthorization,
   runtime: {
     authorization: "Linux proxy authorization",
@@ -155,6 +159,11 @@ export const enUS = {
     unavailable: "Not connected yet",
     learnMore: "View feature help",
     cancel: "Cancel",
+    back: "Back",
+    clearFilters: "Clear filters",
+    unsavedTitle: "Discard unsaved changes?",
+    discardChanges: "Discard",
+    keepEditing: "Keep editing",
     save: "Save",
     edit: "Edit",
     delete: "Delete",
@@ -247,6 +256,15 @@ export const enUS = {
     runtimePreferences: {
       title: "Proxy runtime parameters",
       loading: "Reading proxy runtime parameters…",
+      restore: {
+        button: "Restore defaults",
+        title: "Restore default proxy runtime parameters?",
+        scope: "This restores TUN and Rule mode and resets the TUN stack, listeners, logging, process lookup, DNS, external UI settings and LAN bypass rules to the defaults for this release. Unsaved edits will be lost.",
+        impact: "Subscriptions, local configurations, installed cores and GEO databases will be kept. A running proxy may briefly disconnect.",
+        confirm: "Restore defaults",
+        saved: "Default proxy runtime parameters saved.",
+        failed: "Could not restore defaults. Check that the settings file is readable and writable, then try again.",
+      },
       sections: {
         baseline: "Basics and listeners",
         dns: "DNS basics",
@@ -273,6 +291,13 @@ export const enUS = {
       allowLan: "Allow LAN connections",
       logLevel: "mihomo log level",
       findProcessMode: "Process lookup",
+      findProcessModes: {
+        always: "Always (always)",
+        strict: "On demand (strict)",
+        off: "Off (off)",
+      },
+      tunOnlyHint: "Applies only in TUN mode",
+      dnsDisabledHint: "DNS is currently disabled",
       logLevels: {
         silent: "Silent",
         error: "Error",
@@ -349,7 +374,9 @@ export const enUS = {
       summary: "Showing {{visible}} of {{total}} · retaining up to {{limit}}",
       search: "Search log content",
       coreLevel: "mihomo log level",
+      coreLevelLabel: "Core level",
       displayLevel: "Displayed log level",
+      displayLevelLabel: "Filter",
       levels: {
         all: "All levels",
         error: "Error",
@@ -441,6 +468,9 @@ export const enUS = {
     },
     closeOne: "Close this connection",
     closeOneNamed: "Close connection {{target}}",
+    pause: "Pause live updates",
+    resume: "Resume live updates",
+    paused: "Live list updates are paused. Resume to refresh.",
     filters: {
       route: "Filter connections by route",
       all: "All",
@@ -517,6 +547,9 @@ export const enUS = {
       bindType: "Bind {{type}}",
       unbindType: "Unbind {{type}}",
       changeBinding: "Change {{type}} binding: {{name}}",
+      openResource: "Edit {{type}}: {{name}}",
+      exclusiveWithConfig: "Exclusive with config",
+      exclusiveWithScript: "Exclusive with script",
       resourceUnavailable: "Resource unavailable",
       copyURL: "Copy subscription URL",
       copyFilePath: "Copy current configuration file path",
@@ -943,6 +976,12 @@ export const enUS = {
         ruleSets: "Referenced local rule sets",
         ruleSetOwned: "{{name}} · referenced by {{owner}}",
         addRuleSet: "Add rule set",
+        addRuleSetPlaceholder: "Search and add rule set",
+        optGroupAvailable: "Available",
+        optGroupOwned: "Owned by another group",
+        optGroupIncompatible: "Unavailable in inline mode (HTTP)",
+        editRuleSet: "Edit rule set",
+        createRuleSetShortcut: "New rule set",
         removeRuleSet: "Remove rule set",
         noRuleSets: "No local rule sets are referenced",
         ruleSetCount: "{{count}} rule sets",
@@ -952,6 +991,12 @@ export const enUS = {
         policyReject: "Block",
         selectorPolicyFixed: "This selector (proxy)",
         type: "Group type",
+        types: {
+          select: "Manual (select)",
+          "url-test": "Auto speed test (url-test)",
+          fallback: "Fallback (fallback)",
+          "load-balance": "Load balance (load-balance)",
+        },
         emoji: "Emoji icon",
         emojiPlaceholder: "—",
         icon: "Remote icon URL",
@@ -959,6 +1004,11 @@ export const enUS = {
         interval: "Interval (seconds)",
         tolerance: "Tolerance (milliseconds)",
         strategy: "Load-balancing strategy",
+        strategies: {
+          "round-robin": "Round robin (round-robin)",
+          "consistent-hashing": "Consistent hashing (consistent-hashing)",
+          "sticky-sessions": "Sticky sessions (sticky-sessions)",
+        },
         lazy: "Lazy health test",
         proxyTypes: "Proxy protocol filter",
         namePatterns: "Proxy name patterns",
@@ -1046,6 +1096,14 @@ export const enUS = {
     editorResources: {
       virtualField: "Jeemi structured composition field",
       groupsTitle: "Ordered local policy group references",
+      stepGroups: "Policy groups & match order",
+      stepRouting: "Override mode & targets",
+      collapseRulesSummaryEnabled: "Enabled · {{groups}} groups · {{mode}}",
+      collapseRulesSummaryDisabled: "Disabled · Custom fields only",
+      collapseFieldsSummary: "{{count}} enabled",
+      editGroup: "Edit policy group",
+      createGroupShortcut: "New group",
+      groupRuleSetsPreview: "Rule sets: {{names}}",
       groupsEmpty:
         "Create a rule group or selector under Local policy groups first",
       addGroup: "Add local policy group",
@@ -1378,6 +1436,7 @@ export const enUS = {
   },
   settings: {
     openPage: "Open {{page}} settings",
+    noPageSettings: "No dedicated settings for {{page}}",
     currentPage: "Currently editing page settings",
     pageTitle: "{{page}} settings",
     actionBarLabel: "{{page}} settings actions",
@@ -1486,6 +1545,7 @@ export const enUS = {
           custom: "Custom source",
           import: "Local import",
           existing: "Existing active file",
+          bundle: "Bundled with Jeemi ({{provider}})",
         },
         confirmBeforeOperations:
           "The source or format is still a settings draft. Select Confirm at the bottom before checking or updating GEO files.",
@@ -1626,8 +1686,8 @@ export const enUS = {
       },
       runtimeFindProcess: {
         title: "Process lookup",
-        purpose: "Find the process behind a connection for process rules and connection details. The default, strict, lets the core decide when lookup is needed; always looks up every connection and off disables lookup.",
-        scenarios: "Adjust it for PROCESS-NAME or PROCESS-PATH rules, or when diagnosing application connections. Usually keep strict.",
+        purpose: "Identify the process behind each connection for process rules and connection details. New configurations default to always. With strict, the core decides when to look up a process. The off setting disables lookup.",
+        scenarios: "Use always for PROCESS-NAME or PROCESS-PATH rules or when diagnosing application connections.",
         cautions: "Results depend on platform support and permissions. off affects rules that need process information. This field is locked in local configurations; Home overrides any subscription or script value.",
       },
       runtimeTunRouteExclude: {
@@ -1645,7 +1705,7 @@ export const enUS = {
       },
       runtimeDnsMerge: {
         title: "DNS resource composition",
-        purpose: "Each DNS list or mapping can be enabled independently, then append unique values to or fully override the matching subscription field.",
+        purpose: "Enable each DNS list or mapping independently. New configurations append unique entries by default. You can also replace the matching subscription field entirely.",
         scenarios: "Append public resolvers, add domain policies, replace subscription defaults with a fixed list, or disable a resource to preserve the subscription unchanged.",
         cautions: "Append keeps subscription entries first, adds Home values, and removes exact duplicates. Home wins same-key mapping conflicts. YAML is validated on blur and saved only after it passes.",
       },

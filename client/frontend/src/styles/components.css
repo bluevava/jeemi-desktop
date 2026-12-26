@@ -122,7 +122,7 @@
 }
 
 .feature-card .ant-card-body {
-  padding: 24px;
+  padding: 20px;
 }
 
 .feature-card-heading {
@@ -130,7 +130,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .feature-card-heading h2 {
@@ -185,10 +185,10 @@
   align-items: center;
   gap: 22px;
   overflow: hidden;
-  min-height: 292px;
-  padding: 30px;
+  min-height: 276px;
+  padding: 24px 26px;
   border: 1px solid var(--color-border);
-  border-radius: 28px;
+  border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-soft);
 }
@@ -293,14 +293,25 @@
 }
 
 .connection-orb-action {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   padding: 0;
-  background: color-mix(in srgb, var(--color-surface) 28%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 64%, transparent);
   cursor: pointer;
-  opacity: 0.42;
+  opacity: 0.78;
   transition:
     opacity 150ms ease,
     background-color 150ms ease,
     color 150ms ease;
+}
+
+.connection-orb-action-label {
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+  line-height: 1.1;
 }
 
 .connection-orb-action:hover,
@@ -316,16 +327,16 @@
 
 .connection-orb-action:disabled {
   cursor: not-allowed;
-  opacity: 0.18;
+  opacity: 0.28;
 }
 
 .connection-orb-action.start {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: transparent;
-  font-size: 48px;
-  opacity: 0.52;
+  background: color-mix(in srgb, var(--color-surface) 38%, transparent);
+  font-size: 46px;
+  opacity: 0.78;
 }
 
 .connection-orb-action.start:disabled {
@@ -333,17 +344,21 @@
 }
 
 .connection-orb-action.restart {
+  padding-top: 6px;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-accent);
+  font-size: 20px;
 }
 
 .connection-orb-action.stop {
+  padding-bottom: 6px;
   color: var(--color-danger);
+  font-size: 20px;
 }
 
 .connection-orb-action.stop:hover,
 .connection-orb-action.stop:focus-visible {
-  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  background: var(--color-danger-soft);
 }
 
 .connection-orb-busy {
@@ -499,6 +514,46 @@ button.status-navigation-action {
   outline-offset: 3px;
 }
 
+.windows-network-report {
+  max-height: 65vh;
+  overflow-y: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.windows-network-report dl {
+  margin: 0 0 12px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+}
+
+.windows-network-report dl > div {
+  display: grid;
+  grid-template-columns: minmax(92px, 32%) 1fr;
+  gap: 10px;
+  padding: 7px 0;
+}
+
+.windows-network-report dl > div + div {
+  border-top: 1px solid var(--color-border);
+}
+
+.windows-network-report dd {
+  margin: 0;
+  color: var(--color-text);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.windows-network-report p {
+  margin: 6px 0;
+}
+
+.windows-network-report .warning {
+  color: var(--color-danger);
+}
+
 .runtime-uptime-tags {
   display: flex;
   flex-wrap: wrap;
@@ -539,15 +594,37 @@ button.status-navigation-action {
   position: relative;
   z-index: 1;
   display: grid;
-  gap: 12px;
-  padding: 19px;
+  gap: 10px;
+  padding: 15px 16px;
   border: 1px solid var(--color-border);
-  border-radius: 18px;
+  border-radius: var(--radius-panel);
   background: var(--color-bg-elevated);
   backdrop-filter: blur(14px);
 }
 
-.overview-mode-controls > .ant-segmented {
+.overview-mode-group {
+  display: grid;
+  gap: 4px;
+  transition: opacity 150ms ease;
+}
+
+.overview-mode-group.is-inactive {
+  opacity: 0.56;
+}
+
+.overview-mode-group.is-inactive:hover,
+.overview-mode-group.is-inactive:focus-within {
+  opacity: 0.92;
+}
+
+.overview-mode-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.overview-mode-controls .ant-segmented {
   width: 100%;
 }
 
@@ -1116,6 +1193,8 @@ button.status-navigation-action {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* A nonzero duration on * also transitions left/top while Ant Design
+       measures popups, so the browser can return their offscreen position. */
+    transition: none !important;
   }
 }

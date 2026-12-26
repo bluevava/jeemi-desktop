@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { LocalConfigResourceState } from "../../types/localConfig";
-import { emptyRuleSet, emptyStrategyGroup } from "./resourceModel";
+import {
+  emptyRuleSet,
+  emptyStrategyGroup,
+  ruleSetSaveBlockedKey,
+  strategyGroupSaveBlockedKey,
+} from "./resourceModel";
 import {
   defaultResourceFilters,
   eligibleGroupOptions,
@@ -140,5 +145,74 @@ describe("resource library filters and references", () => {
       emoji: "",
       displayName: "Rules",
     });
+  });
+
+  it("explains why a strategy group or rule set cannot be saved yet", () => {
+    const state = fixture();
+    const httpRule = {
+      ...emptyRuleSet(),
+      id: "remote",
+      name: "Remote",
+      sourceType: "http" as const,
+      url: "https://example.com/rules.yaml",
+    };
+    state.ruleSets.push(httpRule);
+
+    expect(strategyGroupSaveBlockedKey(emptyStrategyGroup("rule"), state)).toBe(
+      "resourceLibrary.saveBlocked.nameRequired",
+    );
+    expect(
+      strategyGroupSaveBlockedKey(
+        { ...emptyStrategyGroup("rule"), name: "Direct" },
+        state,
+      ),
+    ).toBe("resourceLibrary.saveBlocked.ruleSetRequired");
+    expect(
+      strategyGroupSaveBlockedKey(
+        {
+          ...emptyStrategyGroup("selector"),
+          name: "Mix",
+          ruleOutput: "inline",
+          ruleSetReferences: [{ ruleSetId: "remote" }],
+        },
+        state,
+      ),
+    ).toBe("resourceLibrary.saveBlocked.inlineRemoteConflict");
+    expect(
+      strategyGroupSaveBlockedKey(
+        {
+          ...emptyStrategyGroup("selector"),
+          name: "Dup",
+          ruleSetReferences: [{ ruleSetId: "youtube" }],
+        },
+        state,
+      ),
+    ).toBe("resourceLibrary.saveBlocked.ruleSetOwnedConflict");
+
+    expect(ruleSetSaveBlockedKey(emptyRuleSet())).toBe(
+      "resourceLibrary.saveBlocked.nameRequired",
+    );
+    expect(
+      ruleSetSaveBlockedKey({
+        ...emptyRuleSet(),
+        name: "Remote",
+        sourceType: "http",
+        url: "invalid",
+      }),
+    ).toBe("resourceLibrary.saveBlocked.urlRequired");
+    expect(
+      ruleSetSaveBlockedKey({
+        ...emptyRuleSet(),
+        name: "Local",
+        payloadYaml: "",
+      }),
+    ).toBe("resourceLibrary.saveBlocked.payloadRequired");
+    expect(
+      ruleSetSaveBlockedKey({
+        ...emptyRuleSet(),
+        name: "Local",
+        payloadYaml: "payload:\n  - DOMAIN,example.com\n",
+      }),
+    ).toBe("");
   });
 });

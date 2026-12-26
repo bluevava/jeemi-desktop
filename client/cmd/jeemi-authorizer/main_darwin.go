@@ -12,6 +12,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--offline-core" {
+		if daemon.OfflineCoreCommand() != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if macnetwork.LocalTesting && len(os.Args) == 2 && os.Args[1] == "--recover-local" {
 		if err := daemon.RecoverForRemoval(); err != nil {
 			os.Exit(1)

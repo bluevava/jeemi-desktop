@@ -1,7 +1,6 @@
 package chainproxy
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"gopkg.in/yaml.v3"
@@ -24,15 +23,7 @@ func Parse(raw []byte, filter string) (Imported, error) {
 	if len(raw) == 0 || len(raw) > subscriptionformat.MaxBytes {
 		return Imported{}, failure("input_limit")
 	}
-	input := raw
-	trimmed := bytes.TrimSpace(bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf}))
-	normalized, err := subscriptionformat.Normalize(input)
-	if err != nil && (bytes.HasPrefix(trimmed, []byte("- ")) || bytes.HasPrefix(trimmed, []byte("["))) {
-		// Indenting a list under proxies retains the normal document size and
-		// complexity limits, unlike the smaller single-field editor parser.
-		input = []byte("proxies:\n  " + strings.ReplaceAll(string(trimmed), "\n", "\n  "))
-		normalized, err = subscriptionformat.Normalize(input)
-	}
+	normalized, err := normalizeImport(raw)
 	if err != nil {
 		return Imported{}, err
 	}

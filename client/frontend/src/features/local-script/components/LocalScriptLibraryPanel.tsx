@@ -88,10 +88,34 @@ export function LocalScriptLibraryPanel({
     <div className="local-config-card-grid local-script-card-grid">
       {state.scripts.map((script) => (
         <Card
-          className="local-config-card local-script-card"
+          className="local-config-card local-script-card is-clickable"
           key={script.id}
           loading={busyID === script.id && refreshingID !== script.id}
           aria-busy={busyID === script.id}
+          onClick={(event) => {
+            const target = event.target as HTMLElement;
+            if (
+              busyID !== null ||
+              target.closest(
+                "button, a, input, [role='switch'], [role='checkbox'], [role='menuitem'], .ant-dropdown",
+              )
+            ) {
+              return;
+            }
+            navigate(`/config/scripts/${script.id}/edit`);
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              busyID === null &&
+              (event.key === "Enter" || event.key === " ")
+            ) {
+              event.preventDefault();
+              navigate(`/config/scripts/${script.id}/edit`);
+            }
+          }}
+          role="button"
+          tabIndex={busyID === null ? 0 : -1}
           variant="borderless"
         >
           <div className="local-config-card-heading">
@@ -106,7 +130,10 @@ export function LocalScriptLibraryPanel({
                 </small>
               </span>
             </div>
-            <div className="local-script-card-actions">
+            <div
+              className="local-script-card-actions"
+              onClick={(event) => event.stopPropagation()}
+            >
               {script.sourceType === "url" ? (
                 <Tooltip title={t("localScript.list.redownload")}>
                   <Button
@@ -175,14 +202,10 @@ export function LocalScriptLibraryPanel({
               </Dropdown>
             </div>
           </div>
-          <div className="local-config-card-facts">
+          <div className="local-config-card-meta-line">
             <span>
-              <strong>{script.lineCount}</strong>
-              {t("localScript.list.lines")}
-            </span>
-            <span>
+              <strong>{script.lineCount}</strong> {t("localScript.list.lines")} ·{" "}
               <strong>{formatSize(script.sizeBytes, i18n.language)}</strong>
-              {t("localScript.list.size")}
             </span>
           </div>
           <time dateTime={script.updatedAt}>

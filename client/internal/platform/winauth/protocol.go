@@ -16,7 +16,7 @@ import (
 )
 
 const HelperName = "jeemi-authorizer.exe"
-const Protocol = 7 // Retains HTTP rule-provider caches across core sessions.
+const Protocol = 8 // Guarded Windows proxy recovery, including TUN sessions.
 const maxRequestBytes = 1 << 20
 
 var helperSHA256 string // pinned after building the standalone helper
@@ -43,6 +43,7 @@ type Request struct {
 	SnapshotSize  int64                      `json:"snapshotSize,omitempty"`
 	Preferences   *runtimeconfig.Preferences `json:"preferences,omitempty"`
 	WebViewMemory bool                       `json:"webViewMemory,omitempty"`
+	StalePort     uint16                     `json:"stalePort,omitempty"`
 }
 type Reply struct {
 	Protocol      int                           `json:"protocol"`
@@ -50,6 +51,7 @@ type Reply struct {
 	Digest        string                        `json:"digest,omitempty"`
 	PID           int                           `json:"pid,omitempty"`
 	Running       bool                          `json:"running,omitempty"`
+	Redirected    bool                          `json:"redirected,omitempty"`
 	Configuration string                        `json:"configuration,omitempty"`
 	Memory        *processmemory.HelperSnapshot `json:"memory,omitempty"`
 }
@@ -64,7 +66,7 @@ func decodeRequest(data []byte) (Request, error) {
 		return r, failure("authorization_invalid_request")
 	}
 	snapshot := r.Configuration != "" || r.SourceRoot != "" || r.SnapshotSize != 0
-	if r.WebViewMemory && r.Operation != "memory" {
+	if (r.WebViewMemory && r.Operation != "memory") || (r.StalePort != 0 && r.Operation != "guard-tun") {
 		return r, failure("authorization_invalid_request")
 	}
 	switch r.Operation {
@@ -82,6 +84,13 @@ func decodeRequest(data []byte) (Request, error) {
 		}
 	case "proxy":
 		if r.Preferences == nil || runtimeconfig.Validate(*r.Preferences) != nil || r.Preferences.ProxyMode != runtimeconfig.ProxyModeSystemProxy || r.Target != nil || snapshot {
+			return r, failure("authorization_invalid_request")
+		}
+	case "guard-tun":
+		p := r.Preferences
+		if p == nil || runtimeconfig.Validate(*p) != nil || p.ProxyMode != runtimeconfig.ProxyModeTUN ||
+			!p.TUNAutoRoute || p.ListenerType != runtimeconfig.ListenerTypeMixed || r.StalePort == 0 ||
+			int(r.StalePort) == p.ListenPort || r.Target != nil || snapshot {
 			return r, failure("authorization_invalid_request")
 		}
 	default:

@@ -11,6 +11,23 @@ import (
 	"jeemi/internal/subscriptionformat"
 )
 
+func TestSIP002MatchesSubscriptionParser(t *testing.T) {
+	uri := "ss://" + base64.RawURLEncoding.EncodeToString([]byte("aes-128-gcm:fixture")) + "@node.example.invalid:443/?plugin=" + url.QueryEscape("simple-obfs;obfs=tls;obfs-host=cdn.example.invalid") + "#Landing"
+	for _, raw := range []string{uri, base64.StdEncoding.EncodeToString([]byte(uri))} {
+		imported, err := Parse([]byte(raw), "")
+		if err != nil || len(imported.Nodes) != 1 {
+			t.Fatal("plugin node import", err)
+		}
+		var landing map[string]any
+		if err := yaml.Unmarshal([]byte(imported.Nodes[0].YAML), &landing); err != nil {
+			t.Fatal(err)
+		}
+		if landing["plugin"] != "obfs" || !reflect.DeepEqual(landing["plugin-opts"], map[string]any{"mode": "tls", "host": "cdn.example.invalid"}) {
+			t.Fatal("lost plugin options")
+		}
+	}
+}
+
 func TestAnyTLSURIImportMatchesSubscriptionParser(t *testing.T) {
 	const uri = "anytls://fixture-password@192.0.2.10:443?type=tcp&fp=firefox&security=tls&sni=tls.example.invalid&udp=1&tfo=0#HK Example 04"
 	for name, raw := range map[string]string{

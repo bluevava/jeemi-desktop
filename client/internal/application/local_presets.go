@@ -44,6 +44,8 @@ func (s *Service) CreateLocalConfigPreset(kind string) (result profile.LocalConf
 		Fields: []profile.LocalConfigField{
 			{Path: "/tcp-concurrent", ValueYAML: "true", Strategy: compose.StrategyReplace},
 			{Path: "/unified-delay", ValueYAML: "true", Strategy: compose.StrategyReplace},
+			{Path: "/tun/strict-route", ValueYAML: "true", Strategy: compose.StrategyReplace},
+			{Path: "/tun/dns-hijack", ValueYAML: "- any:53\n- tcp://any:53", Strategy: compose.StrategyReplace},
 		},
 		ResourcePlan: p.Plan,
 	}

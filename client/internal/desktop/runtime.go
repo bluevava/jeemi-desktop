@@ -29,6 +29,10 @@ func (a *App) RestartProxy() (application.RuntimeStatus, error) {
 	return a.service.RestartProxy()
 }
 
+func (a *App) CheckWindowsNetwork(generationID string, repair bool) error {
+	return a.service.CheckWindowsNetwork(generationID, repair)
+}
+
 func (a *App) GetRuntimeConfigurationText() (application.RuntimeConfigurationText, error) {
 	return a.service.RuntimeConfigurationText()
 }
@@ -55,6 +59,10 @@ func (a *App) GetManagedStorageDirectories() application.ManagedStorageDirectori
 
 func (a *App) GetRuntimePreferences() (runtimeconfig.Preferences, error) {
 	return a.service.RuntimePreferences()
+}
+
+func (a *App) RestoreRuntimeDefaults() (runtimeconfig.Preferences, error) {
+	return a.service.RestoreRuntimeDefaults()
 }
 
 func (a *App) GetDefaultLANBypassRules() []string {

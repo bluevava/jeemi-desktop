@@ -2,7 +2,7 @@
 
 Jeemi 是面向 Windows、macOS 和 Linux 的桌面代理管理客户端，使用 Wails、Go 和 React 构建，通过独立运行的官方 mihomo 核心提供代理能力。
 
-Jeemi 负责管理订阅、本地配置、脚本、核心版本与系统网络设置。项目不提供代理节点或订阅服务，不修改或内嵌 mihomo 源码；核心由客户端单独下载或导入。
+Jeemi 负责管理订阅、本地配置、脚本、核心版本与系统网络设置。项目不提供代理节点或订阅服务，使用独立的官方 mihomo 可执行文件。首次安装推荐下载完整包，之后仍可在客户端单独下载或导入核心。
 
 策略组与规则集支持搜索、关联筛选、启用开关和带引用保护的批量删除，卡片图标独立显示；订阅与资源编辑器共用 150 项可搜索、多列展开的 Emoji 图标。新建进程模板只创建和绑定当前平台的进程资源。
 
@@ -46,9 +46,21 @@ Jeemi 负责管理订阅、本地配置、脚本、核心版本与系统网络�
 
 发布版本由本仓库的 [GitHub Actions 构建发布工作流](https://github.com/bluevava/jeemi-desktop/actions/workflows/release.yml)自动编译、打包并发布到 Releases。六个目标的测试、构建与产物校验全部通过后才公开发布；可在工作流页面查看对应版本的构建记录。
 
-Windows/Linux 包中的 `Jeemi` 与 `jeemi-authorizer` 必须共同保留，Windows 文件带 `.exe` 后缀。首次使用需要准备 mihomo、所需 GEO 数据与订阅，并按客户端提示完成代理授权。应用设置保存在系统用户目录中的 `jeemi_data`，不写入程序目录。
+**首次安装请选择第一张表里的完整包（文件名带 `-Full`）**。完整解压后再启动。Windows/Linux 请一同保留 `Jeemi`、`jeemi-authorizer` 和 `JeemiOffline/`，Windows 程序带 `.exe` 后缀。macOS 请复制整个 `Jeemi.app`。
+
+全新数据目录会从包内安装并选中发布时最新稳定版 mihomo，同时安装 GeoIP（MMDB）、GeoSite 和 ASN。这一步不需要访问 GitHub。你仍需提供自己的订阅并按系统提示授权。没有可用代理时，可先导入本地订阅文件。远程订阅、远程规则、可选外部 UI 和系统运行库可能需要另外联网获取。
+
+已有设置、核心或 GEO 数据时跳过整套安装，保留当前选择、修订和更新源。**客户端自动更新只下载精简包**。程序和数据分开保存，数据位于系统用户目录的 `jeemi_data`。
+
+完整包使用 [V2Fly 的 GeoSite](https://github.com/v2fly/domain-list-community)（MIT）以及 [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) 和 [ASN Lite](https://db-ip.com/db/download/ip-to-asn-lite)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。数据覆盖与设置页的在线推荐源有差异。需要 GeoIP DAT 或特定分类时可在主页设置中另行更新或导入。版本、摘要、许可和对应源码链接见包内 `JeemiOffline/`。
 
 Linux 当前系统代理适配 Ubuntu/GNOME。公开二进制使用 Ubuntu 22.04 和 WebKitGTK 4.1 构建，目标系统需要对应运行库；其他桌面环境的系统代理及全部发行版兼容性尚未保证。Windows 发布包目前没有 Authenticode 签名或安装器。
+
+### Windows 网络诊断
+
+代理启动后，点击主页运行状态下的 **网络诊断**。启动检查只访问本机。**检测联网** 会测试本地 DNS 和到 `www.gstatic.com` 的 HTTPS 连接。**修复并复检** 还会刷新系统代理通知和 DNS 缓存。检测结果仅代表测试地址。
+
+TUN 模式下，如果 Windows 手动代理指向已停止的单一本机端口，Jeemi 会在确认自动路由、混合端口和代理设置满足条件后，临时接管这个端口对应的流量。停止后恢复原设置，保留运行期间做出的新修改。PAC 脚本、远程代理和网卡 DNS 设置保持不变。升级后请按提示更新 Windows 授权助手。
 
 ### Windows 字体建议
 
@@ -81,6 +93,8 @@ macOS 下载包使用 **ad-hoc 签名，未经 Apple 公证**，首次打开可�
 完成后，通常可以直接双击 Jeemi 打开。系统界面和按钮文字可能随 macOS 版本变化，参见 [Apple 官方打开说明](https://support.apple.com/zh-cn/102445)。首次安装或更新代理授权助手时，客户端还会请求管理员授权；签名与构建说明见 [BUILDING.md](BUILDING.md)。
 
 ## 订阅格式
+
+URL 订阅支持仅含 `proxy-providers` 的原生配置。名称留空时，Jeemi 会依次尝试服务端标题、订阅信息中的名称、响应头中的文件名和网址主机名。刷新时仅更新服务端提供的有效流量与到期信息，自动更新间隔沿用你的选择。遇到登录页或错误响应，保留上次有效订阅。
 
 订阅卡片标题右侧提供复制、刷新和更多操作，流量与时间信息下方显示脚本、配置、链式三行绑定状态。未绑定时点击“绑定”，已绑定时可点击名称更换或直接“解绑”；脚本与配置互斥。复制按钮对 URL/二维码复制完整订阅 URL，对文件复制客户端保存的当前原文路径。
 

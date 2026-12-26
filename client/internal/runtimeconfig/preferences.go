@@ -54,7 +54,7 @@ const (
 	DefaultListenPort       = 7890
 	DefaultDNSListen        = "127.0.0.1:1053"
 	DefaultFakeIPRange      = "198.18.0.1/16"
-	DefaultFakeIPRange6     = "fdfe:dcba:9876::1/64"
+	DefaultFakeIPRange6     = "fc00::/18"
 	maxResolverCount        = 128
 	maxFakeIPFilterCount    = 1024
 	maxTUNRouteExcludeCount = 1024
@@ -64,10 +64,6 @@ const (
 )
 
 var (
-	defaultDNSNameservers = []string{
-		"114.114.114.114",
-		"223.5.5.5",
-	}
 	defaultLANBypassRules = []string{
 		"DOMAIN,localhost,DIRECT",
 		"DOMAIN-SUFFIX,lan,DIRECT",
@@ -164,7 +160,12 @@ type Preferences struct {
 }
 
 func DefaultPreferences() Preferences {
-	return StoredDefaultsV1()
+	p := StoredDefaultsV1()
+	p.FindProcessMode = FindProcessModeAlways
+	p.DNSFakeIPRange6 = DefaultFakeIPRange6
+	p.DNSNameservers = append([]string{}, defaultDNSNameservers...)
+	p.DNSFakeIPFilterMerge = MergeModeAppend
+	return p
 }
 
 // StoredDefaultsV1 is the meaning of omitted fields in the persisted v1 schema.
@@ -188,14 +189,14 @@ func StoredDefaultsV1() Preferences {
 		DNSUseHosts:                   false,
 		DNSEnhancedMode:               DNSEnhancedModeFakeIP,
 		DNSFakeIPRange:                DefaultFakeIPRange,
-		DNSFakeIPRange6:               DefaultFakeIPRange6,
+		DNSFakeIPRange6:               "fdfe:dcba:9876::1/64",
 		TUNAutoRoute:                  true,
 		TUNAutoDetectInterface:        true,
 		TUNRouteExcludeAddress:        []string{},
 		TUNRouteExcludeAddressEnabled: false,
 		TUNRouteExcludeAddressMerge:   MergeModeAppend,
 
-		DNSNameservers:                        append([]string{}, defaultDNSNameservers...),
+		DNSNameservers:                        []string{"114.114.114.114", "223.5.5.5"},
 		DNSNameserverEnabled:                  true,
 		DNSNameserverMerge:                    MergeModeAppend,
 		DNSFakeIPFilter:                       append([]string{}, defaultDNSFakeIPFilter...),

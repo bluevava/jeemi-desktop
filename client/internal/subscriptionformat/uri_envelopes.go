@@ -1,6 +1,7 @@
 package subscriptionformat
 
 import (
+	"encoding/json"
 	"net/url"
 	"strconv"
 	"strings"
@@ -8,11 +9,22 @@ import (
 
 func expandCompatibleURI(raw, protocol string, line int) (string, error) {
 	_, body, _ := strings.Cut(raw, "://")
-	if protocol == "vmess" && !strings.ContainsAny(body, "@?#") {
-		return expandVMess(body, line)
-	}
-	if protocol == "ssr" && !strings.ContainsAny(body, "@?#") {
-		return expandSSR(body, line)
+	if protocol == "vmess" || protocol == "ssr" {
+		payload, fragment, tagged := strings.Cut(body, "#")
+		if !strings.ContainsAny(payload, "@?") {
+			expand := expandVMess
+			if protocol == "ssr" {
+				expand = expandSSR
+			}
+			expanded, err := expand(payload, line)
+			if err != nil {
+				return "", err
+			}
+			if tagged {
+				expanded += "#" + fragment
+			}
+			return expanded, nil
+		}
 	}
 	if protocol == "ss" {
 		authority, fragment, hasFragment := strings.Cut(body, "#")
@@ -53,7 +65,16 @@ func expandVMess(body string, line int) (string, error) {
 	}
 	object := value.(map[string]any)
 	q := url.Values{}
-	keys := map[string]string{"ps": "name", "add": "server", "port": "port", "id": "uuid", "aid": "alterId", "scy": "cipher", "net": "network", "sni": "servername", "fp": "client-fingerprint", "alpn": "alpn", "path": "path", "host": "host"}
+	keys := map[string]string{
+		"ps": "name", "add": "server", "port": "port", "id": "uuid", "aid": "alterId", "scy": "cipher",
+		"net": "network", "path": "path", "host": "host", "serviceName": "serviceName",
+		"sni": "servername", "fp": "client-fingerprint", "alpn": "alpn", "allowInsecure": "skip-cert-verify",
+	}
+	network := nativeText(object, "net")
+	if network == "grpc" {
+		// v2rayN stores the gRPC service name in the path field.
+		keys["path"] = "serviceName"
+	}
 	for key, value := range object {
 		var text string
 		switch v := value.(type) {
@@ -61,6 +82,17 @@ func expandVMess(body string, line int) (string, error) {
 			text = v
 		case int:
 			text = strconv.Itoa(v)
+		case bool:
+			if key != "allowInsecure" && key != "tls" {
+				return "", failure("invalid_field", line, "node")
+			}
+			text = strconv.FormatBool(v)
+		case []any:
+			if key != "alpn" {
+				return "", failure("invalid_field", line, "node")
+			}
+			encoded, _ := json.Marshal(v)
+			text = string(encoded)
 		default:
 			return "", failure("invalid_field", line, "node")
 		}
@@ -70,14 +102,16 @@ func expandVMess(body string, line int) (string, error) {
 				return "", failure("invalid_field", line, "version")
 			}
 		case "type":
-			if text != "" && text != "none" {
+			if text == "http" && oneOf(network, "", "tcp") {
+				network = "http"
+			} else if text != "" && text != "none" && !(network == "grpc" && text == "gun") {
 				return "", failure("invalid_field", line, "transport")
 			}
 		case "tls":
-			if text != "" && text != "none" && text != "tls" {
+			if !oneOf(text, "", "none", "tls", "true", "false", "0", "1") {
 				return "", failure("invalid_field", line, "tls")
 			}
-			if text == "tls" {
+			if oneOf(text, "tls", "true", "1") {
 				q.Set("tls", "true")
 			}
 		default:
@@ -86,9 +120,12 @@ func expandVMess(body string, line int) (string, error) {
 				return "", failure("invalid_field", line, "node")
 			}
 			if text != "" {
-				q.Set(target, text)
+				q.Add(target, text)
 			}
 		}
+	}
+	if network != "" {
+		q.Set("network", network)
 	}
 	return "vmess://?" + q.Encode(), nil
 }

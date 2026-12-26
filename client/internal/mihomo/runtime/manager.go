@@ -12,6 +12,7 @@ import (
 
 	"jeemi/internal/platform/paths"
 	"jeemi/internal/platform/requirements"
+	"jeemi/internal/platform/systemproxy"
 	"jeemi/internal/runtimeconfig"
 )
 
@@ -35,12 +36,13 @@ type Options struct {
 }
 
 type Manager struct {
-	operationMu  sync.Mutex
-	mu           sync.RWMutex
-	dnsMu        sync.Mutex
-	dnsID        string
-	dnsCancel    context.CancelFunc
-	dnsCancelled map[string]bool
+	operationMu   sync.Mutex
+	mu            sync.RWMutex
+	dnsMu         sync.Mutex
+	dnsID         string
+	dnsCancel     context.CancelFunc
+	networkCancel context.CancelFunc
+	dnsCancelled  map[string]bool
 
 	store                  *generationStore
 	selections             selectionStore
@@ -169,6 +171,7 @@ func (m *Manager) recoverSystemProxyLocked(ctx context.Context) error {
 }
 
 func (m *Manager) Start(ctx context.Context, request StartRequest) (Status, error) {
+	m.cancelNetworkCheck()
 	m.cancelActiveDNSQuery()
 	if err := validateStartRequest(request); err != nil {
 		m.mu.RLock()
@@ -266,6 +269,7 @@ func (m *Manager) Start(ctx context.Context, request StartRequest) (Status, erro
 }
 
 func (m *Manager) Stop(ctx context.Context) (Status, error) {
+	m.cancelNetworkCheck()
 	m.cancelActiveDNSQuery()
 	m.operationMu.Lock()
 	defer m.operationMu.Unlock()
@@ -355,7 +359,7 @@ func (m *Manager) reloadLocked(ctx context.Context, request StartRequest) (Statu
 		return m.failRunning("validation_failed", "validate", err)
 	}
 	m.setState(StateReloading)
-	if active.Preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy {
+	if active.Preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy || m.windowsNetwork() != nil {
 		if err := m.systemProxy.Restore(ctx); err != nil {
 			if cleanupErr := m.store.EraseGenerationSessionFiles(generation); cleanupErr != nil {
 				err = fmt.Errorf("%v; erase failed runtime session: %w", err, cleanupErr)
@@ -378,8 +382,9 @@ func (m *Manager) reloadLocked(ctx context.Context, request StartRequest) (Statu
 		err = client.WaitHealthy(healthCtx)
 		healthCancel()
 	}
+	var report *systemproxy.NetworkReport
 	if err == nil {
-		err = m.activateNetwork(ctx, generation, client, true)
+		report, err = m.activateNetwork(ctx, generation, client, true)
 	}
 	if err == nil {
 		if activationErr := m.store.Activate(generation); activationErr != nil {
@@ -387,7 +392,7 @@ func (m *Manager) reloadLocked(ctx context.Context, request StartRequest) (Statu
 		}
 	}
 	if err != nil {
-		if generation.Preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy {
+		if generation.Preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy || m.windowsNetwork() != nil {
 			_ = m.systemProxy.Restore(context.Background())
 		}
 		rollbackCtx, rollbackCancel := context.WithTimeout(context.Background(), 35*time.Second)
@@ -399,7 +404,10 @@ func (m *Manager) reloadLocked(ctx context.Context, request StartRequest) (Statu
 			modeCancel()
 		}
 		if rollbackErr == nil {
-			rollbackErr = m.activateNetwork(context.Background(), *active, client, true)
+			report, rollbackErr = m.activateNetwork(context.Background(), *active, client, true)
+			m.mu.Lock()
+			m.status.Network = report
+			m.mu.Unlock()
 		}
 		if cleanupErr := m.store.EraseGenerationSessionFiles(generation); cleanupErr != nil {
 			err = fmt.Errorf("%v; erase failed runtime session: %w", err, cleanupErr)
@@ -430,6 +438,7 @@ func (m *Manager) reloadLocked(ctx context.Context, request StartRequest) (Statu
 	m.status.SystemProxy = generation.Preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy
 	m.status.TUNEnabled = generation.Preferences.ProxyMode == runtimeconfig.ProxyModeTUN
 	m.status.TUNDevice = m.tunDevice()
+	m.status.Network = report
 	m.status.LastError = nil
 	m.mu.Unlock()
 	return m.Status(), nil
@@ -465,8 +474,9 @@ func (m *Manager) launchLocked(ctx context.Context, generation Generation, resta
 	if err == nil && processExited(process) {
 		err = fmt.Errorf("mihomo exited during startup")
 	}
+	var report *systemproxy.NetworkReport
 	if err == nil {
-		err = m.activateNetwork(ctx, generation, client, false)
+		report, err = m.activateNetwork(ctx, generation, client, false)
 	}
 	// A fast API mode switch updates the in-memory active generation so an
 	// unexpected process restart restores the latest user choice. Apply it
@@ -512,13 +522,16 @@ func (m *Manager) launchLocked(ctx context.Context, generation Generation, resta
 		TUNEnabled:   generation.Preferences.ProxyMode == runtimeconfig.ProxyModeTUN,
 		TUNDevice:    m.tunDevice(), StartedAt: startedAt,
 		RestartAttempt: restartAttempt,
+		Network:        report,
 	}
 	m.mu.Unlock()
 	m.watch(process)
 	return nil
 }
 
-func (m *Manager) activateNetwork(ctx context.Context, generation Generation, client *controllerClient, configurationLoaded bool) error {
+func (m *Manager) activateNetwork(ctx context.Context, generation Generation, client *controllerClient, configurationLoaded bool) (*systemproxy.NetworkReport, error) {
+	networkCheck := m.windowsNetwork()
+	var report systemproxy.NetworkReport
 	if generation.Preferences.ProxyMode == runtimeconfig.ProxyModeTUN {
 		var err error
 		if !configurationLoaded {
@@ -526,21 +539,27 @@ func (m *Manager) activateNetwork(ctx context.Context, generation Generation, cl
 			err = m.reloadConfiguration(reloadCtx, client, generation.ConfigPath)
 			cancel()
 			if err != nil {
-				return fmt.Errorf("enable TUN configuration: %w", err)
+				return nil, fmt.Errorf("enable TUN configuration: %w", err)
 			}
 		}
 		healthCtx, healthCancel := context.WithTimeout(ctx, 12*time.Second)
 		err = client.WaitHealthy(healthCtx)
 		healthCancel()
 		if err != nil {
-			return err
+			return nil, err
+		}
+		if networkCheck != nil {
+			report, err = m.prepareWindowsTUN(ctx, networkCheck, client, generation)
+			if err != nil {
+				return nil, err
+			}
 		}
 		if err := m.restoreProxySelections(ctx, client, generation); err != nil {
-			return err
+			return nil, err
 		}
 		if network, ok := m.driver.(managedNetwork); ok {
 			if err := network.ActivateTUN(ctx, generation.Preferences); err != nil {
-				return err
+				return nil, err
 			}
 		}
 		deviceName := m.tunDevice()
@@ -549,18 +568,24 @@ func (m *Manager) activateNetwork(ctx context.Context, generation Generation, cl
 			err = m.observeTUN(observeCtx, deviceName)
 			observeCancel()
 			if err != nil {
-				return fmt.Errorf("verify TUN interface %s: %w", deviceName, err)
+				return nil, fmt.Errorf("verify TUN interface %s: %w", deviceName, err)
 			}
 		}
-		return nil
+	} else {
+		if err := m.restoreProxySelections(ctx, client, generation); err != nil {
+			return nil, err
+		}
+		if err := m.systemProxy.Apply(ctx, generation.Preferences); err != nil {
+			return nil, fmt.Errorf("enable system proxy: %w", err)
+		}
 	}
-	if err := m.restoreProxySelections(ctx, client, generation); err != nil {
-		return err
+	if networkCheck == nil {
+		return nil, nil
 	}
-	if err := m.systemProxy.Apply(ctx, generation.Preferences); err != nil {
-		return fmt.Errorf("enable system proxy: %w", err)
-	}
-	return nil
+	checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	report = networkCheck.CheckNetwork(checkCtx, generation.Preferences, report, false, true)
+	return &report, ctx.Err()
 }
 
 func (m *Manager) stopCurrentLocked(ctx context.Context, reportStopped bool) error {
@@ -641,6 +666,7 @@ func (m *Manager) stopCurrentLocked(ctx context.Context, reportStopped bool) err
 	m.status.PID = 0
 	m.status.ControllerReady = false
 	m.status.ControllerSession = nil
+	m.status.Network = nil
 	m.status.SystemProxy = false
 	m.status.TUNEnabled = false
 	if reportStopped {
@@ -683,6 +709,7 @@ func (m *Manager) processExitedLocked(process Process) {
 	m.status.PID = 0
 	m.status.ControllerReady = false
 	m.status.ControllerSession = nil
+	m.status.Network = nil
 	m.status.SystemProxy = false
 	m.status.TUNEnabled = false
 	desired := m.status.DesiredRunning
@@ -749,8 +776,10 @@ func (m *Manager) deactivateNetwork(client *controllerClient, preferences runtim
 		_ = network.DeactivateNetwork(ctx)
 		cancel()
 	}
-	if preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy {
+	if preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy || m.windowsNetwork() != nil {
 		_ = m.systemProxy.Restore(context.Background())
+	}
+	if preferences.ProxyMode == runtimeconfig.ProxyModeSystemProxy {
 		return
 	}
 	if client == nil {
@@ -862,6 +891,10 @@ func (m *Manager) resetStopped() {
 
 func cloneStatus(status Status) Status {
 	copy := status
+	if status.Network != nil {
+		report := *status.Network
+		copy.Network = &report
+	}
 	copy.ControllerSession = cloneSession(status.ControllerSession)
 	if status.LastError != nil {
 		failure := *status.LastError

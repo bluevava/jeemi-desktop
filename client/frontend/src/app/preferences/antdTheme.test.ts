@@ -11,6 +11,16 @@ const palettes = [...css.matchAll(/:root(?:\[data-theme="dark"\])?\s*\{([^}]+)\}
   .map((block) => Object.fromEntries([...block[1].matchAll(/(--[\w-]+):\s*([^;]+);/g)]
     .map((match) => [match[1], match[2].trim()])));
 
+it("keeps popup position changes synchronous when the system reduces motion", () => {
+  const styles = readFileSync(new URL("../../styles/components.css", import.meta.url), "utf8");
+  const reduced = styles.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{\s*\*[^{}]*\{([^}]*)\}/)?.[1];
+
+  // Even 0.01ms on the universal selector makes left/top transition by default.
+  // Ant Design moves a popup and reads its bounds in the same frame.
+  expect(reduced).toMatch(/transition:\s*none\s*!important/);
+  expect(reduced).not.toMatch(/transition-duration\s*:/);
+});
+
 describe.each(["light", "dark"] as const)("%s theme", (mode) => {
   const tokens = { ...palettes[0], ...(mode === "dark" ? palettes[1] : {}) };
   const color = (name: string) => tokens[`--color-${name}`];

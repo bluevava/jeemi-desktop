@@ -1,5 +1,5 @@
-import { PlusOutlined } from "@ant-design/icons";
-import { Button, Dropdown, Input, Modal, Switch, Tooltip } from "antd";
+import { ExclamationCircleFilled, PlusOutlined } from "@ant-design/icons";
+import { Button, Dropdown, Input, Switch, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -88,6 +88,7 @@ export function RuntimeYamlResourceEditor({
         );
         return null;
       }
+      setIssue(null);
       return result;
     } catch (error) {
       setIssue({
@@ -254,42 +255,48 @@ export function RuntimeYamlResourceEditor({
             if (suppressNextBlur.current) return;
             void commit();
           }}
-          onChange={(event) => setContents(event.target.value)}
+          onChange={(event) => {
+            setContents(event.target.value);
+            if (issue) setIssue(null);
+          }}
           placeholder={placeholder}
           ref={textAreaRef}
+          status={issue ? "error" : undefined}
           value={contents}
         />
       ) : null}
 
-      <Modal
-        centered
-        closable={false}
-        footer={[
-          <Button key="revert" onClick={revertContents}>
-            {t("home.runtimePreferences.yamlError.revert")}
-          </Button>,
-          <Button key="continue" onClick={returnToEditor} type="primary">
-            {t("home.runtimePreferences.yamlError.continue")}
-          </Button>,
-        ]}
-        mask={{ closable: false }}
-        open={issue !== null}
-        title={t("home.runtimePreferences.yamlError.title", { resource: label })}
-      >
-        {issue ? (
-          <div className="runtime-yaml-error">
-            {issue.line > 0 ? (
+      {enabled && issue ? (
+        <div className="runtime-yaml-inline-error" role="alert">
+          <div className="runtime-yaml-inline-error-body">
+            <ExclamationCircleFilled />
+            <div className="runtime-yaml-inline-error-copy">
               <strong>
-                {t("home.runtimePreferences.yamlError.location", {
-                  column: issue.column || 1,
-                  line: issue.line,
-                })}
+                {issue.line > 0
+                  ? t("home.runtimePreferences.yamlError.location", {
+                      column: issue.column || 1,
+                      line: issue.line,
+                    })
+                  : t("home.runtimePreferences.yamlError.title", {
+                      resource: label,
+                    })}
               </strong>
-            ) : null}
-            <pre>{issue.message}</pre>
+              <span>{issue.message}</span>
+            </div>
           </div>
-        ) : null}
-      </Modal>
+          <div
+            className="runtime-yaml-inline-error-actions"
+            onMouseDownCapture={preserveEditorCommitForAction}
+          >
+            <Button onClick={revertContents} size="small" type="text">
+              {t("home.runtimePreferences.yamlError.revert")}
+            </Button>
+            <Button onClick={returnToEditor} size="small" type="link">
+              {t("home.runtimePreferences.yamlError.continue")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -20,12 +20,7 @@ import {
   targetFor,
   validateBinary,
 } from "./release-common.mjs";
-import {
-  archiveCommand,
-  archiveName,
-  releaseDescription,
-  verifyArchives,
-} from "./release.mjs";
+import { archiveCommand, archiveName, releaseDescription } from "./release.mjs";
 
 function temporary(t) {
   const root = mkdtempSync(join(tmpdir(), "jeemi-release-test-"));
@@ -131,21 +126,28 @@ test("release notes select an exact version and reject missing or empty notes", 
   assert.throws(() => metadata(undefined, "v999.0.0"));
 });
 
-test("release download tables link all six archives to their own version", () => {
+test("release download tables show six full archives before six slim links for their version", () => {
   const changelog = "# 更新\n## 1.2.30\nnew changes\n## 1.2.3\nold changes\n";
   for (const [version, changes] of [
     ["1.2.3", "old changes"],
     ["1.2.30", "new changes"],
   ]) {
-    const description = releaseDescription(changelog, version);
+    const description = releaseDescription(changelog, version, "v1.2.3");
+    assert.match(description, /MetaCubeX\/mihomo\/tree\/v1\.2\.3/);
     const base = `https://github.com/bluevava/jeemi-desktop/releases/download/v${version}/`;
     const links = [
       ...description.matchAll(/\]\((https:\/\/github\.com\/[^)]+)\)/g),
     ].map((match) => match[1]);
     const archives = links.filter((link) => /\.(zip|tar\.gz)$/.test(link));
-    assert.equal(archives.length, 6);
+    assert.equal(archives.length, 12);
     assert.deepEqual(
-      new Set(archives),
+      archives.slice(0, 6),
+      archives
+        .slice(6)
+        .map((url) => url.replace(/(\.zip|\.tar\.gz)$/, "-Full$1")),
+    );
+    assert.deepEqual(
+      new Set(archives.slice(6)),
       new Set([
         base + `Jeemi-v${version}-Windows-amd64.zip`,
         base + `Jeemi-v${version}-Windows-arm64.zip`,
@@ -165,7 +167,10 @@ test("release download tables link all six archives to their own version", () =>
     assert.match(description, /macOS ZIP Intel x64/);
     assert.match(description, /macOS ZIP Apple Silicon/);
     assert.match(description, /未经 Apple 公证/);
-    assert.doesNotMatch(description, /latest\/download|\.dmg|\.AppImage|\.deb|\.rpm/);
+    assert.doesNotMatch(
+      description,
+      /latest\/download|\.dmg|\.AppImage|\.deb|\.rpm/,
+    );
   }
   assert.throws(() => releaseDescription("## 1.2.30\nwrong", "1.2.3"));
 });
@@ -272,35 +277,3 @@ test(
     }
   },
 );
-
-test("release requires all six archives with correct checksums and signing claims", (t) => {
-  const root = temporary(t);
-  for (const platform of ["windows", "linux", "macos"])
-    for (const architecture of ["amd64", "arm64"]) {
-      const path = join(
-        root,
-        archiveName("1.2.3", targetFor(platform, architecture)),
-      );
-      writeFileSync(path, platform + architecture);
-      writeFileSync(
-        path + ".sha256",
-        sha256(path) +
-          "  " +
-          archiveName("1.2.3", targetFor(platform, architecture)) +
-          "\n",
-      );
-      writeFileSync(
-        path + ".release.json",
-        JSON.stringify({
-          version: "1.2.3",
-          platform,
-          architecture,
-          macosNetworkHelper: { signing: "ad-hoc", notarized: false },
-        }),
-      );
-    }
-  assert.equal(verifyArchives(root, "1.2.3").expected.length, 18);
-  const changed = join(root, archiveName("1.2.3", targetFor("macos", "arm64")));
-  writeFileSync(changed, "corrupted");
-  assert.throws(() => verifyArchives(root, "1.2.3"), /摘要/);
-});

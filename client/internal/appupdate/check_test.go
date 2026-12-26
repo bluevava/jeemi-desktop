@@ -77,9 +77,16 @@ func TestExactAssetMappingAndSource(t *testing.T) {
 			}
 			name := "Jeemi-v1.2.3-" + target.directory + target.extension
 			item := asset{Name: name, Size: 42, Digest: "sha256:" + strings.Repeat("a", 64), URL: RepositoryURL + "/releases/download/v1.2.3/" + name}
-			published := release{TagName: "v1.2.3", Assets: []asset{item}}
-			if _, err = published.archive(target); err != nil {
-				t.Fatal(err)
+			full := item
+			full.Name = "Jeemi-v1.2.3-" + target.directory + "-Full" + target.extension
+			full.URL = RepositoryURL + "/releases/download/v1.2.3/" + full.Name
+			published := release{TagName: "v1.2.3", Assets: []asset{full, item}}
+			if selected, err := published.archive(target); err != nil || selected.Name != item.Name {
+				t.Fatalf("expected slim archive, got %s (%v)", selected.Name, err)
+			}
+			published.Assets = []asset{full}
+			if _, err = published.archive(target); err != ErrAssetUnavailable {
+				t.Fatalf("updater accepted a full archive: %v", err)
 			}
 			item.URL = "https://example.com/" + name
 			published.Assets = []asset{item}

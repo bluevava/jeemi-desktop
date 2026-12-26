@@ -1199,6 +1199,19 @@ export function SubscriptionListPage({
         else if (kind === "config") openAssociation(subscription);
         else setChainAssociationTarget(subscription);
       }}
+      onOpenResource={(subscription, kind) => {
+        if (kind === "config" && subscription.localConfigId) {
+          navigate(`/config/${subscription.localConfigId}/edit`, {
+            state: { returnTo: "/subscriptions" },
+          });
+        } else if (kind === "script" && subscription.localScriptId) {
+          navigate(`/config/scripts/${subscription.localScriptId}/edit`, {
+            state: { returnTo: "/subscriptions" },
+          });
+        } else if (kind === "chain") {
+          navigate("/config?section=chains");
+        }
+      }}
       onUnbind={(subscription, kind) =>
         void cardActions.unbind(subscription, kind)
       }
@@ -1289,6 +1302,7 @@ export function SubscriptionListPage({
               )
             }
             onTestDelay={delayQueue.testNode}
+            onClearNodeSearch={() => setSelectorQuery("")}
             onViewModeChange={(mode) =>
               saveSelectorDisplayPreferences(
                 state.preferences.selectorSortMode,
@@ -1418,14 +1432,18 @@ export function SubscriptionListPage({
                       name: event.target.value,
                     }))
                   }
+                  onPressEnter={() => {
+                    if (busyAction !== "url") void submitURLImport();
+                  }}
                   placeholder={t("subscription.form.nameAutoPlaceholder")}
                   value={urlDraft.name}
                 />
               </label>
             </div>
             <label>
-              <span>{t("subscription.form.url")}</span>
-              <Input.Password
+              <span className="is-required">{t("subscription.form.url")}</span>
+              <Input
+                allowClear
                 autoComplete="off"
                 onChange={(event) =>
                   setURLDraft((draft) => ({
@@ -1433,6 +1451,9 @@ export function SubscriptionListPage({
                     sourceUrl: event.target.value,
                   }))
                 }
+                onPressEnter={() => {
+                  if (busyAction !== "url") void submitURLImport();
+                }}
                 placeholder="https://example.com/subscription"
                 value={urlDraft.sourceUrl}
               />
@@ -1531,7 +1552,7 @@ export function SubscriptionListPage({
                 }
               />
               <label>
-                <span>{t("subscription.form.name")}</span>
+                <span className="is-required">{t("subscription.form.name")}</span>
                 <Input
                   maxLength={80}
                   onChange={(event) =>
@@ -1540,13 +1561,16 @@ export function SubscriptionListPage({
                       name: event.target.value,
                     }))
                   }
+                  onPressEnter={() => {
+                    if (busyAction === null) void submitEdit();
+                  }}
                   value={editDraft.name}
                 />
               </label>
             </div>
             {editing?.sourceKind === "url" ? (
               <label>
-                <span>{t("subscription.form.url")}</span>
+                <span className="is-required">{t("subscription.form.url")}</span>
                 <Input.Password
                   autoComplete="off"
                   onChange={(event) =>
@@ -1555,6 +1579,9 @@ export function SubscriptionListPage({
                       sourceUrl: event.target.value,
                     }))
                   }
+                  onPressEnter={() => {
+                    if (busyAction === null) void submitEdit();
+                  }}
                   value={editDraft.sourceUrl}
                 />
               </label>

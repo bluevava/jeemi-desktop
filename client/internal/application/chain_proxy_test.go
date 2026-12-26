@@ -8,6 +8,8 @@ import (
 	"jeemi/internal/localscript"
 	mihomoruntime "jeemi/internal/mihomo/runtime"
 	"jeemi/internal/subscription"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,6 +62,43 @@ func manualChain(t *testing.T, s *Service) (chainproxy.State, string) {
 		t.Fatal(err)
 	}
 	return imported.State, id
+}
+
+func TestChainManualCopiedListPersistsAndGenerates(t *testing.T) {
+	s, _, state := chainService(t)
+	created, err := s.SaveChainProxyGroup(chainproxy.SaveGroupInput{Name: "Exits", Kind: "manual", NodeFilter: "HK"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupID := created.State.Groups[0].ID
+	const copied = `- name: "🇭🇰Exit.hk"
+    type: anytls
+    server: 192.0.2.10
+    port: 8443
+    password: fixture-a
+    client-fingerprint: chrome
+    min-idle-session: 0
+  - name: "🇸🇬Exit.sg"
+    type: anytls
+    server: 192.0.2.10
+    port: 8443
+    password: fixture-b`
+	saved, err := s.ImportChainProxyNodes(chainproxy.ImportInput{GroupID: groupID, Revision: created.State.Revision, Contents: copied})
+	if err != nil || saved.Report == nil || saved.Report.ProxyCount != 2 || len(saved.State.Groups[0].Nodes) != 2 {
+		t.Fatal("manual list was not saved in full", err)
+	}
+	text, err := s.ChainProxyNodeText(groupID, saved.State.Groups[0].Nodes[1].ID)
+	if err != nil || !strings.Contains(text, "fixture-b") || strings.Contains(text, "fixture-a") {
+		t.Fatal("could not reopen the second node independently", err)
+	}
+	state, err = s.SetSubscriptionChainProxyGroups(state.SelectedSubscriptionID, []string{groupID}, 0, saved.State.Revision)
+	if err != nil || state.Projection.ChainProxy.Generated != 2 {
+		t.Fatal("expected both exits on the selected intermediary", err)
+	}
+	view, err := s.RuntimeConfigurationText()
+	if err != nil || strings.Count(view.Contents, "dialer-proxy: HK GM") != 2 || !strings.Contains(view.Contents, "client-fingerprint: chrome") || !strings.Contains(view.Contents, "min-idle-session: 0") {
+		t.Fatal("generated chains lost their intermediary or AnyTLS options", err)
+	}
 }
 
 func TestChainAssociationUsesFinalScriptAndFallbackAndPersistsFingerprint(t *testing.T) {
@@ -146,6 +185,35 @@ func (f *chainFetchFixture) Fetch(ctx context.Context, url string) (subscription
 		return subscription.FetchedContent{}, errors.New("fixture failed")
 	}
 	return subscription.FetchedContent{Contents: []byte(body), Format: subscription.FormatYAML}, nil
+}
+
+func TestChainHTTPSourceAcceptsBareNodesWithoutRelaxingRemoteProfiles(t *testing.T) {
+	s, err := newTestService(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const node = "{name: Landing, type: ss, server: 192.0.2.1, port: 443, cipher: aes-128-gcm, password: fixture}"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/single":
+			_, _ = w.Write([]byte(node))
+		case "/list":
+			_, _ = w.Write([]byte("\ufeff\ufeff- " + node + "\r- " + strings.Replace(node, "Landing", "Other", 1)))
+		default:
+			_, _ = w.Write([]byte("success: false\ndetail: expired"))
+		}
+	}))
+	defer server.Close()
+	for path, want := range map[string]int{"/single": 1, "/list": 2, "/error": 0} {
+		input := chainproxy.SourceInput{URL: server.URL + path}
+		got, err := s.fetchChainSource(context.Background(), input)
+		if (err != nil) != (want == 0) || len(got.Nodes) != want {
+			t.Errorf("%s returned %d nodes and error %v", path, len(got.Nodes), err)
+		}
+		if _, err := subscription.NewHTTPFetcher().Fetch(context.Background(), input.URL); err == nil {
+			t.Errorf("%s was accepted as a complete subscription", path)
+		}
+	}
 }
 
 func TestChainURLRefreshSyncsStableSourceAndPreservesFailedSource(t *testing.T) {

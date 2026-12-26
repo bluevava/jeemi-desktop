@@ -33,8 +33,10 @@
   --shadow-soft: 0 3px 14px rgba(24, 24, 30, 0.04);
   --shadow-navigation: 0 8px 28px rgba(24, 24, 30, 0.12);
   --shadow-popup: 0 8px 32px rgba(24, 24, 30, 0.16);
-  --radius-card: 22px;
-  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-panel: 12px;
+  --radius-control: 8px;
+  --control-height: 36px;
   --font-size-caption: 12px;
   --font-size-small: 13px;
   --font-size-body: 14px;

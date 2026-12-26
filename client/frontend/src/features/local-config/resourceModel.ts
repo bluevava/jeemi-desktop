@@ -73,12 +73,12 @@ export function isRemoteRuleSet(
   return state.ruleSets.find((item) => item.id === id)?.sourceType === "http";
 }
 
-export function canSaveStrategyGroup(
+export function strategyGroupSaveBlockedKey(
   draft: StrategyGroupResource,
   state: LocalConfigResourceState,
-): boolean {
+): string {
   if (!draft.name.trim()) {
-    return false;
+    return "resourceLibrary.saveBlocked.nameRequired";
   }
   if (
     draft.ruleOutput === "inline" &&
@@ -86,7 +86,7 @@ export function canSaveStrategyGroup(
       isRemoteRuleSet(reference.ruleSetId, state),
     )
   ) {
-    return false;
+    return "resourceLibrary.saveBlocked.inlineRemoteConflict";
   }
   if (
     draft.ruleSetReferences.some((reference) =>
@@ -99,17 +99,26 @@ export function canSaveStrategyGroup(
       ),
     )
   ) {
-    return false;
+    return "resourceLibrary.saveBlocked.ruleSetOwnedConflict";
   }
   if (draft.kind === "selector") {
-    return draft.type !== "";
+    return draft.type !== "" ? "" : "resourceLibrary.saveBlocked.nameRequired";
   }
-  return (
-    draft.ruleSetReferences.length > 0 &&
-    (draft.policy.mode === "direct" ||
-      draft.policy.mode === "reject" ||
-      draft.policy.mode === "proxy")
-  );
+  if (draft.ruleSetReferences.length === 0) {
+    return "resourceLibrary.saveBlocked.ruleSetRequired";
+  }
+  return draft.policy.mode === "direct" ||
+    draft.policy.mode === "reject" ||
+    draft.policy.mode === "proxy"
+    ? ""
+    : "resourceLibrary.saveBlocked.ruleSetRequired";
+}
+
+export function canSaveStrategyGroup(
+  draft: StrategyGroupResource,
+  state: LocalConfigResourceState,
+): boolean {
+  return strategyGroupSaveBlockedKey(draft, state) === "";
 }
 
 export function policyLabel(
@@ -140,14 +149,22 @@ export function strategyGroupDisplayName(item: StrategyGroupResource): string {
   return item.emoji ? `${item.emoji} ${name}` : name;
 }
 
-export function canSaveRuleSet(draft: RuleSetResource): boolean {
+export function ruleSetSaveBlockedKey(draft: RuleSetResource): string {
   if (!draft.name.trim()) {
-    return false;
+    return "resourceLibrary.saveBlocked.nameRequired";
   }
   if (draft.sourceType === "http") {
-    return /^https?:\/\//iu.test(draft.url.trim());
+    return /^https?:\/\//iu.test(draft.url.trim())
+      ? ""
+      : "resourceLibrary.saveBlocked.urlRequired";
   }
-  return draft.payloadYaml.trim() !== "";
+  return draft.payloadYaml.trim() !== ""
+    ? ""
+    : "resourceLibrary.saveBlocked.payloadRequired";
+}
+
+export function canSaveRuleSet(draft: RuleSetResource): boolean {
+  return ruleSetSaveBlockedKey(draft) === "";
 }
 
 export function lines(value: string): string[] {

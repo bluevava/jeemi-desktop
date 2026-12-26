@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Alert, App, Button, ConfigProvider, Spin } from "antd";
+import { Alert, App, Button, ConfigProvider, Spin, Tooltip } from "antd";
 import { CloseOutlined, SaveOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { resolveReturnPath } from "../../../app/navigation";
 import { useUnsavedChangesGuard } from "../../../app/navigationGuard/NavigationGuardContext";
 import { errorText } from "../../../lib/errorText";
 import {
@@ -16,12 +17,12 @@ import type {
   StrategyGroupResource,
 } from "../../../types/localConfig";
 import {
-  canSaveRuleSet,
-  canSaveStrategyGroup,
   cloneRuleSet,
   cloneStrategyGroup,
   emptyRuleSet,
   emptyStrategyGroup,
+  ruleSetSaveBlockedKey,
+  strategyGroupSaveBlockedKey,
 } from "../resourceModel";
 import { StrategyGroupForm } from "../components/StrategyGroupForm";
 import { RuleSetForm } from "../components/RuleSetForm";
@@ -37,6 +38,12 @@ export function LocalResourceEditorPage({
   const { t } = useTranslation();
   const { modal } = App.useApp();
   const navigate = useNavigate();
+  const location = useLocation();
+  const defaultBack =
+    resource === "group"
+      ? "/config?section=groups"
+      : "/config?section=ruleSets";
+  const returnTo = resolveReturnPath(location.state, defaultBack);
   const [state, setState] = useState<LocalConfigResourceState | null>(null);
   const [draft, setDraft] = useState<
     StrategyGroupResource | RuleSetResource | null
@@ -81,15 +88,20 @@ export function LocalResourceEditorPage({
       active = false;
     };
   }, [id, resource, kind]);
+  const navigateWithGuard = (to: string, passReturnTo = false) => {
+    if (busy) return;
+    void guard.canLeave().then((allowed) => {
+      if (allowed) {
+        guard.clear();
+        navigate(
+          to,
+          passReturnTo && id ? { state: { returnTo: location.pathname } } : undefined,
+        );
+      }
+    });
+  };
   const cancel = () => {
-    if (!busy && guard.canLeave()) {
-      guard.clear();
-      navigate(
-        resource === "group"
-          ? "/config?section=groups"
-          : "/config?section=ruleSets",
-      );
-    }
+    navigateWithGuard(returnTo);
   };
   const save = async () => {
     if (!draft || busy) return;
@@ -100,11 +112,7 @@ export function LocalResourceEditorPage({
         await saveStrategyGroup(draft as StrategyGroupResource);
       else await saveRuleSet(draft as RuleSetResource);
       guard.clear();
-      navigate(
-        resource === "group"
-          ? "/config?section=groups"
-          : "/config?section=ruleSets",
-      );
+      navigate(returnTo);
     } catch (cause) {
       const message = errorText(cause, t("common.unknownError"));
       setError(message);
@@ -137,10 +145,11 @@ export function LocalResourceEditorPage({
         description={error || t("localConfig.errors.load")}
       />
     );
-  const canSave =
+  const blockedKey =
     resource === "group"
-      ? canSaveStrategyGroup(draft as StrategyGroupResource, state)
-      : canSaveRuleSet(draft as RuleSetResource);
+      ? strategyGroupSaveBlockedKey(draft as StrategyGroupResource, state)
+      : ruleSetSaveBlockedKey(draft as RuleSetResource);
+  const canSave = blockedKey === "";
   return (
     <div
       className="page-stack local-resource-editor-page"
@@ -163,9 +172,22 @@ export function LocalResourceEditorPage({
             draft={draft as StrategyGroupResource}
             setDraft={setDraft}
             state={state}
+            onEditRuleSet={(ruleSetId) =>
+              navigateWithGuard(`/config/rule-sets/${ruleSetId}/edit`, true)
+            }
+            onCreateRuleSet={() =>
+              navigateWithGuard("/config/rule-sets/new", true)
+            }
           />
         ) : (
-          <RuleSetForm draft={draft as RuleSetResource} setDraft={setDraft} />
+          <RuleSetForm
+            draft={draft as RuleSetResource}
+            setDraft={setDraft}
+            state={state}
+            onEditGroup={(groupId) =>
+              navigateWithGuard(`/config/groups/${groupId}/edit`, true)
+            }
+          />
         )}
       </ConfigProvider>
       <nav
@@ -174,23 +196,25 @@ export function LocalResourceEditorPage({
       >
         <div className="local-config-action-bar">
           <Button
-            size="large"
             disabled={busy}
             icon={<CloseOutlined />}
             onClick={cancel}
           >
             {t("common.cancel")}
           </Button>
-          <Button
-            size="large"
-            type="primary"
-            disabled={!canSave}
-            loading={busy}
-            icon={<SaveOutlined />}
-            onClick={() => void save()}
-          >
-            {t("common.save")}
-          </Button>
+          <Tooltip title={blockedKey ? t(blockedKey) : undefined}>
+            <span className="action-bar-tooltip-slot">
+              <Button
+                type="primary"
+                disabled={!canSave}
+                loading={busy}
+                icon={<SaveOutlined />}
+                onClick={() => void save()}
+              >
+                {t("common.save")}
+              </Button>
+            </span>
+          </Tooltip>
         </div>
       </nav>
     </div>

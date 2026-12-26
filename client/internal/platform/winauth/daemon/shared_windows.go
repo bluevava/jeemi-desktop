@@ -30,4 +30,5 @@ var (
 	lockFile              = winauth.LockFile
 	decodeRequest         = winauth.DecodeRequest
 	failure               = winauth.Failure
+	ownsTCP               = winauth.OwnsTCP
 )

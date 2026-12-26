@@ -5,6 +5,7 @@ import {
   zhAuthorizationCleanupHelp,
 } from "./authorization";
 import { zhMacNetwork, zhMacNetworkHelp } from "./mac-network";
+import { zhWindowsNetwork } from "./windows-network";
 import trayLabels from "../tray-labels.json";
 import recoveryLabels from "../recovery-labels.json";
 import startupLabels from "../startup-labels.json";
@@ -56,6 +57,8 @@ export const zhCN = {
     start: "启动代理",
     restart: "重启代理",
     stop: "停止代理",
+    restartShort: "重启",
+    stopShort: "停止",
     minimise: "最小化",
     maximise: "最大化或还原",
     close: "隐藏到托盘",
@@ -67,6 +70,7 @@ export const zhCN = {
     traffic: "实时上传 {{up}}，下载 {{down}}",
   },
   macNetwork: zhMacNetwork,
+  windowsNetwork: zhWindowsNetwork,
   authorization: zhAuthorization,
   runtime: {
     authorization: "Linux 代理统一授权",
@@ -148,6 +152,11 @@ export const zhCN = {
     unavailable: "尚未接入",
     learnMore: "查看功能说明",
     cancel: "取消",
+    back: "返回",
+    clearFilters: "清空筛选",
+    unsavedTitle: "放弃未保存的修改？",
+    discardChanges: "放弃修改",
+    keepEditing: "继续编辑",
     save: "保存",
     edit: "编辑",
     delete: "删除",
@@ -235,6 +244,15 @@ export const zhCN = {
     runtimePreferences: {
       title: "代理运行参数",
       loading: "正在读取代理运行参数…",
+      restore: {
+        button: "恢复默认",
+        title: "恢复代理运行参数的默认值？",
+        scope: "代理方式将恢复为虚拟网卡（TUN），出站方式恢复为规则模式。TUN 栈、监听、日志、进程查找、DNS、外部 UI 和局域网直连规则等也会恢复为当前版本的默认值。未保存的修改会丢失。",
+        impact: "订阅、本地配置、核心和 GEO 库会保留。代理可能短暂断开。",
+        confirm: "确认恢复",
+        saved: "已保存默认代理运行参数。",
+        failed: "恢复默认值失败。请检查设置文件是否可读写，然后重试。",
+      },
       sections: {
         baseline: "基础与监听",
         dns: "DNS 基础",
@@ -261,6 +279,13 @@ export const zhCN = {
       allowLan: "允许局域网连接",
       logLevel: "mihomo 日志级别",
       findProcessMode: "查找进程",
+      findProcessModes: {
+        always: "总是（always）",
+        strict: "按需（strict）",
+        off: "关闭（off）",
+      },
+      tunOnlyHint: "仅在虚拟网卡（TUN）模式下生效",
+      dnsDisabledHint: "当前未启用 DNS",
       logLevels: {
         silent: "静默",
         error: "错误",
@@ -337,7 +362,9 @@ export const zhCN = {
       summary: "显示 {{visible}} / {{total}} 条 · 最多保留 {{limit}} 条",
       search: "搜索日志内容",
       coreLevel: "mihomo 日志记录级别",
+      coreLevelLabel: "核心记录",
       displayLevel: "筛选显示级别",
+      displayLevelLabel: "显示筛选",
       levels: {
         all: "全部级别",
         error: "错误",
@@ -425,6 +452,9 @@ export const zhCN = {
     },
     closeOne: "关闭此链接",
     closeOneNamed: "关闭链接 {{target}}",
+    pause: "暂停列表刷新",
+    resume: "继续列表刷新",
+    paused: "列表已暂停刷新，点击继续恢复实时更新。",
     filters: {
       route: "按出站方式筛选链接",
       all: "全部",
@@ -496,6 +526,9 @@ export const zhCN = {
       bindType: "绑定{{type}}",
       unbindType: "解绑{{type}}",
       changeBinding: "修改{{type}}绑定：{{name}}",
+      openResource: "编辑{{type}}：{{name}}",
+      exclusiveWithConfig: "与配置互斥",
+      exclusiveWithScript: "与脚本互斥",
       resourceUnavailable: "资源不可用",
       copyURL: "复制订阅 URL",
       copyFilePath: "复制当前配置文件路径",
@@ -888,6 +921,12 @@ export const zhCN = {
         ruleSets: "引用本地规则集",
         ruleSetOwned: "{{name}} · 已由 {{owner}} 引用",
         addRuleSet: "添加规则集",
+        addRuleSetPlaceholder: "搜索并添加规则集",
+        optGroupAvailable: "可绑定",
+        optGroupOwned: "已归属其他策略组",
+        optGroupIncompatible: "inline 模式不可用（远程 HTTP）",
+        editRuleSet: "编辑规则集",
+        createRuleSetShortcut: "创建规则集",
         removeRuleSet: "移除规则集",
         noRuleSets: "尚未引用本地规则集",
         ruleSetCount: "{{count}} 个规则集",
@@ -897,6 +936,12 @@ export const zhCN = {
         policyReject: "屏蔽",
         selectorPolicyFixed: "当前选择器（代理）",
         type: "策略组类型",
+        types: {
+          select: "手动选择（select）",
+          "url-test": "自动测速（url-test）",
+          fallback: "故障转移（fallback）",
+          "load-balance": "负载均衡（load-balance）",
+        },
         emoji: "Emoji 图标",
         emojiPlaceholder: "—",
         icon: "远程图标 URL",
@@ -904,6 +949,11 @@ export const zhCN = {
         interval: "间隔（秒）",
         tolerance: "容差（毫秒）",
         strategy: "负载均衡策略",
+        strategies: {
+          "round-robin": "轮询（round-robin）",
+          "consistent-hashing": "一致性哈希（consistent-hashing）",
+          "sticky-sessions": "会话粘滞（sticky-sessions）",
+        },
         lazy: "惰性测速",
         proxyTypes: "节点协议筛选",
         namePatterns: "节点名称特征",
@@ -990,6 +1040,14 @@ export const zhCN = {
     editorResources: {
       virtualField: "Jeemi 结构化组合字段",
       groupsTitle: "有序引用本地策略组",
+      stepGroups: "策略组与匹配顺序",
+      stepRouting: "组合方式与出口兜底",
+      collapseRulesSummaryEnabled: "已启用 · {{groups}} 个策略组 · {{mode}}",
+      collapseRulesSummaryDisabled: "已停用 · 仅自定义字段",
+      collapseFieldsSummary: "已输出 {{count}} 项",
+      editGroup: "编辑策略组",
+      createGroupShortcut: "创建策略组",
+      groupRuleSetsPreview: "规则集：{{names}}",
       groupsEmpty: "请先在“本地策略组”页创建规则组或选择器",
       addGroup: "添加本地策略组",
       removeGroup: "移除本地策略组引用",
@@ -1314,6 +1372,7 @@ export const zhCN = {
   },
   settings: {
     openPage: "打开{{page}}设置",
+    noPageSettings: "{{page}}页面没有专属设置",
     currentPage: "当前正在编辑页面设置",
     pageTitle: "{{page}}设置",
     actionBarLabel: "{{page}}设置操作",
@@ -1416,6 +1475,7 @@ export const zhCN = {
           custom: "自定义源",
           import: "本地导入",
           existing: "已有活动文件",
+          bundle: "随包安装（{{provider}}）",
         },
         confirmBeforeOperations:
           "当前来源或格式仍是设置草稿。请先点击页面底部“确认”，再检查或更新 GEO 文件。",
@@ -1551,8 +1611,8 @@ export const zhCN = {
       },
       runtimeFindProcess: {
         title: "查找进程",
-        purpose: "查找连接所属进程，为进程规则与连接详情提供信息。默认 strict，由核心判断是否需要；always 始终查找，off 关闭查找。",
-        scenarios: "使用 PROCESS-NAME、PROCESS-PATH 等规则或排查应用连接时调整；通常保留 strict 即可。",
+        purpose: "查找连接所属进程，为进程规则与连接详情提供信息。新配置默认 always，每条连接都查找。strict 由核心按需查找，off 关闭查找。",
+        scenarios: "使用 PROCESS-NAME、PROCESS-PATH 等规则或排查应用连接时，建议使用 always。",
         cautions: "查找结果受平台和权限影响；off 会影响依赖进程信息的规则。该字段在本地配置中锁定，订阅或脚本中的同名值会被主页设置覆盖。",
       },
       runtimeTunRouteExclude: {
@@ -1570,7 +1630,7 @@ export const zhCN = {
       },
       runtimeDnsMerge: {
         title: "DNS 资源组合",
-        purpose: "每个 DNS 列表或映射都可独立启用，并选择追加去重或完全覆盖订阅中的同名字段。",
+        purpose: "每个 DNS 列表或映射都可独立启用。新配置默认追加去重，也可改为完全覆盖订阅中的同名字段。",
         scenarios: "追加公共解析器、补充域名策略，或用一套固定列表替换订阅默认值时使用；关闭某项即可完全保留订阅配置。",
         cautions: "追加时订阅项保留在前、主页新增项随后加入并按完整值去重；映射发生同名键冲突时以主页值为准。YAML 只在失焦时校验，通过后才保存。",
       },

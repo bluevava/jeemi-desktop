@@ -59,6 +59,9 @@ func TestNativeStartupMessagesUseSharedLabelsWithoutDocumentValues(t *testing.T)
 		t.Fatal(err)
 	}
 	for language, labels := range languages {
+		if labels.OfflineTitle == "" || labels.OfflineError == "" || labels.Continue == "" {
+			t.Fatal(language, "missing offline installation labels")
+		}
 		for _, reason := range []string{"invalid", "read", "delete", "repair", "unsupported", "migration"} {
 			message := startupFailureMessage(labels, &configfile.Failure{Path: "example/settings.json", Reason: reason, Offset: 7})
 			if labels.Confirm == "" || labels.Cancel == "" || !strings.Contains(message, "example/settings.json") || strings.Contains(message, "{{") {

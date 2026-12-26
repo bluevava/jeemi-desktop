@@ -23,14 +23,27 @@ var uriStart = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
 // Native documents retain every field and comment; external formats use a
 // typed intermediate representation before generating a minimal mihomo input.
 func Normalize(raw []byte) (Result, error) {
+	return normalizeDocument(raw, false)
+}
+
+// NormalizeRemote requires evidence of a profile before replacing an existing
+// subscription. A successful HTTP response may still contain a service error.
+func NormalizeRemote(raw []byte) (Result, error) {
+	return normalizeDocument(raw, true)
+}
+
+func normalizeDocument(raw []byte, remote bool) (Result, error) {
 	if len(raw) == 0 || len(raw) > MaxBytes {
 		return Result{}, failure("size_limit", 0, "")
 	}
-	contents := bytes.TrimPrefix(raw, []byte{0xef, 0xbb, 0xbf})
+	contents := stripBOM(raw)
 	if !utf8.Valid(contents) || bytes.IndexByte(contents, 0) >= 0 {
 		return Result{}, failure("invalid_encoding", 0, "")
 	}
-	text := strings.TrimSpace(string(contents))
+	text := subscriptionLines(contents)
+	if looksHTML(text) {
+		return Result{}, failure("unsupported_format", 0, "")
+	}
 	format, encoding := "mihomo", "plain"
 	var parsed parsedDocument
 	var err error
@@ -60,20 +73,8 @@ func Normalize(raw []byte) (Result, error) {
 				}
 				return Result{}, failure("invalid_native", 0, "")
 			}
-			root := document.Root(ast)
-			native, foreign := false, false
-			for i := 0; i < len(root.Content); i += 2 {
-				switch root.Content[i].Value {
-				case "proxies", "proxy-groups", "proxy-providers", "rules", "rule-providers", "mixed-port", "mode", "port", "socks-port":
-					native = true
-				case "outbounds", "inbounds", "entryDns", "brandCode", "error":
-					foreign = true
-				case "code", "message", "status":
-					foreign = true
-				}
-			}
-			if foreign && !native {
-				return Result{}, failure("unsupported_format", 0, "")
+			if err := validateNativeDocument(document.Root(ast), remote); err != nil {
+				return Result{}, err
 			}
 			return finish(raw, contents, Report{Format: format, Encoding: encoding, Diagnostics: []Diagnostic{}}, ""), nil
 		}
@@ -161,8 +162,17 @@ func decodeSubscription(text string) (string, bool) {
 	if !ok || len(b) > MaxBytes || !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 {
 		return "", false
 	}
-	decoded := strings.TrimSpace(string(bytes.TrimPrefix(b, []byte{0xef, 0xbb, 0xbf})))
-	return decoded, containsURILine(decoded)
+	decoded := subscriptionLines(stripBOM(b))
+	if looksHTML(decoded) || !containsURILine(decoded) {
+		return "", false
+	}
+	// A YAML block containing a link is not a URI subscription.
+	if !looksURIList(decoded) {
+		if _, err := document.Parse([]byte(decoded)); err == nil {
+			return "", false
+		}
+	}
+	return decoded, true
 }
 
 // Advanced VLESS fields are verified against the official v1.19.30 adapter.

@@ -10,9 +10,10 @@ import (
 )
 
 type fakeCore struct {
-	process *fakeProcess
-	prepare func(context.Context) error
-	starts  int
+	process     *fakeProcess
+	prepare     func(context.Context) error
+	preparedUID uint32
+	starts      int
 }
 type fakeProcess struct {
 	running bool
@@ -28,13 +29,21 @@ func (p *fakeProcess) Stop() error {
 	p.running = false
 	return nil
 }
-func (c *fakeCore) Prepare(ctx context.Context, _ macnetwork.Target) error {
+func (c *fakeCore) Prepare(ctx context.Context, uid uint32, _ macnetwork.Target) error {
+	c.preparedUID = uid
 	if c.prepare != nil {
 		return c.prepare(ctx)
 	}
 	return nil
 }
 func (c *fakeCore) Check(t macnetwork.Target) error { return t.Validate() }
+
+func TestPrepareUsesAuthenticatedAccount(t *testing.T) {
+	server, cores, _, _ := fixtureServer()
+	if request(t, server, 1, "prepare").Code != "ok" || cores.preparedUID != 501 {
+		t.Fatal("core preparation lost authenticated account")
+	}
+}
 func (c *fakeCore) Start(_ uint32, t macnetwork.Target, _ string) (Process, error) {
 	if err := t.Validate(); err != nil {
 		return nil, err

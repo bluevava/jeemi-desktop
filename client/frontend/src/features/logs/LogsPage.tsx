@@ -291,6 +291,9 @@ export function LogsPage() {
             <Tag className={`logs-stream-state ${streamState}`}>
               {t(`pages.logs.states.${streamState}`)}
             </Tag>
+            <span className="logs-control-label">
+              {t("pages.logs.coreLevelLabel")}
+            </span>
             <Segmented
               aria-label={t("pages.logs.coreLevel")}
               disabled={preferencesBusy || !activeLogLevel}
@@ -316,6 +319,9 @@ export function LogsPage() {
             prefix={<SearchOutlined />}
             value={query}
           />
+          <span className="logs-control-label">
+            {t("pages.logs.displayLevelLabel")}
+          </span>
           <Select
             aria-label={t("pages.logs.displayLevel")}
             onChange={(value: MihomoLogLevelFilter) => setDisplayLevel(value)}
@@ -392,7 +398,19 @@ export function LogsPage() {
                   : "pages.logs.noMatch",
               )}
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-            />
+            >
+              {logs.length > 0 && (query.trim() || displayLevel !== "all") ? (
+                <Button
+                  onClick={() => {
+                    setQuery("");
+                    setDisplayLevel("all");
+                  }}
+                  size="small"
+                >
+                  {t("common.clearFilters")}
+                </Button>
+              ) : null}
+            </Empty>
           )
         ) : (
           <div className="logs-list-shell">

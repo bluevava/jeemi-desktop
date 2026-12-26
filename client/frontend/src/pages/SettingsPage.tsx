@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { CheckOutlined, CloseOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CheckOutlined, CloseOutlined } from "@ant-design/icons";
 import { Alert, Button, Empty, InputNumber, Segmented, Spin } from "antd";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -515,24 +515,34 @@ export function SettingsPage({ page }: SettingsPageProps) {
         className="settings-action-wrap"
       >
         <div className="settings-action-bar">
-          <Button
-            disabled={coreBusy || geoDataBusy || zashboardBusy || subscriptionBusy || saving}
-            icon={<CloseOutlined />}
-            onClick={cancel}
-            size="large"
-          >
-            {t("settings.cancel")}
-          </Button>
-          <Button
-            disabled={coreBusy || geoDataBusy || zashboardBusy || subscriptionBusy}
-            icon={<CheckOutlined />}
-            loading={saving}
-            onClick={() => void confirm()}
-            size="large"
-            type="primary"
-          >
-            {t("settings.confirm")}
-          </Button>
+          {navigationItem.settingsMode === "editable" ? (
+            <>
+              <Button
+                disabled={coreBusy || geoDataBusy || zashboardBusy || subscriptionBusy || saving}
+                icon={<CloseOutlined />}
+                onClick={cancel}
+              >
+                {t("settings.cancel")}
+              </Button>
+              <Button
+                disabled={coreBusy || geoDataBusy || zashboardBusy || subscriptionBusy}
+                icon={<CheckOutlined />}
+                loading={saving}
+                onClick={() => void confirm()}
+                type="primary"
+              >
+                {t("settings.confirm")}
+              </Button>
+            </>
+          ) : (
+            <Button
+              icon={<ArrowLeftOutlined />}
+              onClick={cancel}
+              type="primary"
+            >
+              {t("common.back")}
+            </Button>
+          )}
         </div>
       </nav>
     </div>

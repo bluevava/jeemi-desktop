@@ -185,6 +185,30 @@ func TestStorePersistsRuntimePreferencesAtomically(t *testing.T) {
 	}
 }
 
+func TestNewSettingsUseCurrentRuntimeDefaultsUntilAndAfterFirstSave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	store, err := NewStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := runtimeconfig.DefaultPreferences()
+	before, err := store.Load()
+	if err != nil || !reflect.DeepEqual(before.Runtime, want) {
+		t.Fatalf("initial runtime preferences: %+v, %v", before.Runtime, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("reading defaults created settings: %v", err)
+	}
+	// First-run core selection can persist settings before Home is opened.
+	if _, err := store.SetMihomoVersion("v1.19.34"); err != nil {
+		t.Fatal(err)
+	}
+	after, err := store.Load()
+	if err != nil || !reflect.DeepEqual(after.Runtime, want) {
+		t.Fatalf("first save changed the runtime defaults: %+v, %v", after.Runtime, err)
+	}
+}
+
 func TestStoreDefaultsMissingRuntimePreferences(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jeemi_data", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -201,7 +225,7 @@ func TestStoreDefaultsMissingRuntimePreferences(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(document.Runtime, runtimeconfig.DefaultPreferences()) {
+	if !reflect.DeepEqual(document.Runtime, runtimeconfig.StoredDefaultsV1()) {
 		t.Fatalf("missing runtime preferences were not defaulted: %+v", document.Runtime)
 	}
 	if !reflect.DeepEqual(document.GeoData, geodata.DefaultPreferences()) {

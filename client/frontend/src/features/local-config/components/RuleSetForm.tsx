@@ -1,8 +1,15 @@
 import { EmojiPickerField } from "../../../components/common/EmojiPicker";
+import { FlagText } from "../../../components/common/FlagText";
+import { resourceOwners } from "../resourceLibrary";
+import { strategyGroupDisplayName } from "../resourceModel";
 import { resourcePresentation } from "../resourcePresentation";
-import { Card, Input, InputNumber, Select, Switch } from "antd";
+import { EditOutlined, LinkOutlined } from "@ant-design/icons";
+import { Button, Card, Input, InputNumber, Select, Switch, Tooltip } from "antd";
 import { useTranslation } from "react-i18next";
-import type { RuleSetResource } from "../../../types/localConfig";
+import type {
+  LocalConfigResourceState,
+  RuleSetResource,
+} from "../../../types/localConfig";
 import { ResourceFieldLabel } from "./StrategyRuleSetReferencesEditor";
 import { RuleDocumentationButton } from "../../../components/help/RuleDocumentationButton";
 import { RulePayloadEditor } from "./RulePayloadEditor";
@@ -10,11 +17,16 @@ import { RulePayloadEditor } from "./RulePayloadEditor";
 export function RuleSetForm({
   draft,
   setDraft,
+  state,
+  onEditGroup,
 }: {
   draft: RuleSetResource;
   setDraft: (value: RuleSetResource) => void;
+  state: LocalConfigResourceState;
+  onEditGroup?: (id: string) => void;
 }) {
   const { t } = useTranslation();
+  const owners = draft.id ? resourceOwners(state, draft.id) : [];
   return (
     <div className="rule-set-page-grid config-resource-form">
       <Card className="feature-card" variant="borderless">
@@ -31,7 +43,7 @@ export function RuleSetForm({
               }
             />
             <label>
-              <span>{t("localConfig.resources.name")}</span>
+              <span className="is-required">{t("localConfig.resources.name")}</span>
               <Input
                 maxLength={80}
                 value={draft.name}
@@ -109,11 +121,16 @@ export function RuleSetForm({
                 helpBase="localConfig.resources.ruleSets.help.noResolve"
                 label={t("localConfig.resources.ruleSets.noResolve")}
               />
-              <Switch
-                aria-label={t("localConfig.resources.ruleSets.noResolve")}
-                checked={draft.noResolve}
-                onChange={(noResolve) => setDraft({ ...draft, noResolve })}
-              />
+              <div className="config-resource-switch-control">
+                <Switch
+                  aria-label={t("localConfig.resources.ruleSets.noResolve")}
+                  checked={draft.noResolve}
+                  onChange={(noResolve) => setDraft({ ...draft, noResolve })}
+                />
+                <span>
+                  {t(draft.noResolve ? "offlineConfig.enabled" : "offlineConfig.disabled")}
+                </span>
+              </div>
             </div>
           ) : null}
           <div className="config-resource-field">
@@ -131,6 +148,35 @@ export function RuleSetForm({
               }))}
             />
           </div>
+          {draft.id ? (
+            <div className="rule-set-owner-box">
+              <span
+                className={`resource-card-relation${owners.length ? " is-linked" : ""}`}
+              >
+                {owners.length ? <LinkOutlined /> : null}
+                <span>
+                  <FlagText>
+                    {owners.length
+                      ? t("resourceLibrary.ownerGroup", {
+                          name: strategyGroupDisplayName(owners[0]),
+                        })
+                      : t("resourceLibrary.unlinkedGroup")}
+                  </FlagText>
+                </span>
+              </span>
+              {owners.length > 0 && onEditGroup ? (
+                <Tooltip title={t("localConfig.editorResources.editGroup")}>
+                  <Button
+                    aria-label={t("localConfig.editorResources.editGroup")}
+                    icon={<EditOutlined />}
+                    onClick={() => onEditGroup(owners[0].id)}
+                    size="small"
+                    type="text"
+                  />
+                </Tooltip>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </Card>
       <Card className="feature-card rule-set-content-card" variant="borderless">
@@ -143,6 +189,7 @@ export function RuleSetForm({
                   ? "localConfig.resources.ruleSets.url"
                   : "localConfig.resources.ruleSets.payload",
               )}
+              required
             />
             <RuleDocumentationButton />
           </div>
@@ -154,30 +201,14 @@ export function RuleSetForm({
             />
           ) : (
             <Input.TextArea
-              className="config-yaml-input"
-              aria-label={t(
-                draft.sourceType === "http"
-                  ? "localConfig.resources.ruleSets.url"
-                  : "localConfig.resources.ruleSets.payload",
-              )}
-              autoSize={{ minRows: 18, maxRows: 32 }}
+              className="config-yaml-input rule-set-url-input"
+              aria-label={t("localConfig.resources.ruleSets.url")}
+              autoSize={{ minRows: 2, maxRows: 5 }}
               spellCheck={false}
-              value={
-                draft.sourceType === "http" ? draft.url : draft.payloadYaml
-              }
-              placeholder={
-                draft.sourceType === "http"
-                  ? "https://…"
-                  : t(
-                      `localConfig.resources.ruleSets.payloadPlaceholders.${draft.behavior}`,
-                    )
-              }
+              value={draft.url}
+              placeholder="https://…"
               onChange={(event) =>
-                setDraft(
-                  draft.sourceType === "http"
-                    ? { ...draft, url: event.target.value }
-                    : { ...draft, payloadYaml: event.target.value },
-                )
+                setDraft({ ...draft, url: event.target.value })
               }
             />
           )}

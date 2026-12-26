@@ -72,7 +72,7 @@ export const zhLocalConfigFieldHelp = {
   ),
   "find-process-mode": help(
     "find-process-mode",
-    "控制是否查找连接所属进程，供 PROCESS-NAME、PROCESS-PATH 等规则使用。由主页“查找进程”注入，默认 strict，可选 always、strict、off。",
+    "控制是否查找连接所属进程，供 PROCESS-NAME、PROCESS-PATH 等规则使用。由主页“查找进程”注入，新配置默认 always，可选 always、strict、off。",
     "规则依赖应用进程，或排查某个程序的连接时，在主页调整。",
     "进程查询受平台和权限影响；off 会影响进程规则。订阅或脚本中的同名值会被主页设置覆盖。",
   ),
@@ -591,7 +591,7 @@ export const enLocalConfigFieldHelp = {
   ),
   "find-process-mode": help(
     "find-process-mode",
-    "Control process lookup for rules such as PROCESS-NAME and PROCESS-PATH. Home’s Process lookup setting supplies this value: strict by default, with always, strict, or off available.",
+    "Control process lookup for rules such as PROCESS-NAME and PROCESS-PATH. New configurations use always by default. Choose always, strict, or off in Process lookup on Home.",
     "Adjust it on Home for application-based routing or connection diagnostics.",
     "Process lookup depends on platform support and permissions; off affects process rules. Home overrides subscription or script values.",
   ),

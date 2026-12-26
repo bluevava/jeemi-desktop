@@ -7,7 +7,7 @@ import {
   SearchOutlined,
   TagsOutlined,
 } from "@ant-design/icons";
-import { Empty, Input, Segmented, Tabs, Tooltip } from "antd";
+import { Button, Empty, Input, Segmented, Tabs, Tooltip } from "antd";
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -58,6 +58,7 @@ interface SelectorWorkspaceProps {
   onSortModeChange: (mode: SelectorSortMode) => Promise<void>;
   onTestDelay: (proxy: string) => Promise<void>;
   onViewModeChange: (mode: SelectorViewMode) => Promise<void>;
+  onClearNodeSearch?: () => void;
   projection: SubscriptionProjection | null;
   query: string;
   runtimeReady: boolean;
@@ -83,6 +84,7 @@ export function SelectorWorkspace({
   onSortModeChange,
   onTestDelay,
   onViewModeChange,
+  onClearNodeSearch,
   projection,
   query,
   runtimeReady,
@@ -345,7 +347,19 @@ export function SelectorWorkspace({
                     : "subscription.selector.empty",
           )}
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-        />
+        >
+          {searchingSelectors || searchingNodes ? (
+            <Button
+              onClick={() => {
+                setSelectorNameQuery("");
+                onClearNodeSearch?.();
+              }}
+              size="small"
+            >
+              {t("common.clearFilters")}
+            </Button>
+          ) : null}
+        </Empty>
       ) : viewMode === "tabs" ? (
         <Tabs
           activeKey={effectiveActiveTab}

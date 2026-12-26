@@ -18,7 +18,7 @@ type Process interface {
 	Stop() error
 }
 type CoreBackend interface {
-	Prepare(context.Context, macnetwork.Target) error
+	Prepare(context.Context, uint32, macnetwork.Target) error
 	Check(macnetwork.Target) error
 	Start(uint32, macnetwork.Target, string) (Process, error)
 	Device() (string, error)
@@ -118,7 +118,7 @@ func (s *Server) handle(client uint64, uid uint32, clientPID int, data []byte) (
 		s.prepareCancel = cancel
 		s.preparationMu.Unlock()
 		defer func() { s.preparationMu.Lock(); s.preparingOwner = 0; s.prepareCancel = nil; s.preparationMu.Unlock() }()
-		err := s.cores.Prepare(ctx, *req.Target)
+		err := s.cores.Prepare(ctx, uid, *req.Target)
 		if ctx.Err() != nil {
 			return macnetwork.Response{}, macnetwork.Failure("cancelled")
 		}

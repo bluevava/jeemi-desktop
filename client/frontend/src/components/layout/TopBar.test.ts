@@ -11,7 +11,11 @@ vi.mock("react-router-dom", () => ({
   useNavigate: () => vi.fn(),
 }));
 vi.mock("../../app/navigationGuard/NavigationGuardContext", () => ({
-  useNavigationGuard: () => ({ canLeave: () => true }),
+  useNavigationGuard: () => ({
+    canLeave: async () => true,
+    isDirty: () => false,
+    clear: vi.fn(),
+  }),
 }));
 vi.mock("../../app/runtime/RuntimeStatusContext", () => ({
   useRuntimeStatus: () => ({

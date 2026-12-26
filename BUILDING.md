@@ -90,15 +90,31 @@ macOS 默认采用 ad-hoc 签名，GUI 与助手同时编译 `jeemi_local_test` 
 
 推送与 `client/wails.json` 一致的 `vX.Y.Z` 标签仍会触发同一流程。手动入口与标签入口共用发布队列，避免同时修改 Release。手动工作流创建标签后在本次运行内继续发布，不依赖标签推送再次触发构建。
 
-GitHub Actions 工作流只读取本仓库，并在 GitHub 托管的构建机器上独立运行。系统工具路径通过该构建机器的环境变量解析，不依赖维护者的电脑目录或编辑器配置。发布任务使用仓库自身的 `GITHUB_TOKEN` 和明确声明的 `contents: write` 权限；当前 ad-hoc 签名无需证书 Secret。
+GitHub Actions 在托管的构建机器上读取本仓库并下载公开上游资产。系统工具路径通过该构建机器的环境变量解析，不依赖维护者的电脑目录或编辑器配置。发布任务使用仓库自身的 `GITHUB_TOKEN` 和明确声明的 `contents: write` 权限；当前 ad-hoc 签名无需证书 Secret。
 
-分发归档由原生构建宿主生成：
+### 发布时的离线资源
+
+发布工作流在版本检查后运行一次 `client/tools/offline-snapshot.mjs`。六个构建任务共享同一份临时快照，普通开发、源码检查和不带 `--snapshot` 的构建均不下载这批文件。
+
+| 文件 | 来源与校验 |
+| --- | --- |
+| mihomo | [官方最新稳定 Release](https://github.com/MetaCubeX/mihomo/releases/latest)，限定三段版本号和六个目标的精确文件名。按发布资产大小和 SHA-256 校验，核对同版本许可原文，保留官方压缩包、GPLv3 文本和对应版本源码链接。 |
+| GeoSite.dat | [V2Fly domain-list-community](https://github.com/v2fly/domain-list-community) 的 `dlc.dat`，检查发布摘要、`.sha256sum` 和 MIT 许可原文。 |
+| geoip.metadb、ASN.mmdb | [DB-IP Country Lite](https://db-ip.com/db/download/ip-to-country-lite) 和 [ASN Lite](https://db-ip.com/db/download/ip-to-asn-lite)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名。仅从 DB-IP 下载，使用[独立发布记录](https://github.com/lwpk110/free-geoip-databases/releases)核对同月解压文件的大小及 SHA-256，并检查数据库类型。 |
+
+快照保存到新目录。以下示例在支持 Bash 的 Windows 构建宿主上执行，`RUNNER_TEMP` 指向本次任务的临时目录。其他目标替换平台与架构即可。矩阵构建时下载同一份快照，不重复运行第一条命令。
 
 ```sh
-node client/tools/release.mjs pack windows amd64
+node client/tools/offline-snapshot.mjs "$RUNNER_TEMP/jeemi-offline"
+node client/tools/build.mjs --platform windows --arch amd64 --snapshot "$RUNNER_TEMP/jeemi-offline"
+node client/tools/release.mjs pack windows amd64 "$RUNNER_TEMP/jeemi-offline"
 ```
 
-同样支持其他两个平台。`Bin/jeemi/` 保留常规发布目录；GitHub 专用 ZIP 或 tar.gz、归档摘要及版本清单位于 `Bin/github/`。macOS 使用 `ditto` 归档，Linux 使用 tar.gz 保留执行权限。下载后的包包含自己的 `SHA256SUMS`，Release 另附所有归档的总摘要。
+带快照的构建会在临时数据目录验证核心、默认 GEO 库与 `private`、`cn` 分类。Windows ARM64 交叉构建只验证归档、解包和处理器架构，共用数据由原生任务检查。构建时将校验信息绑定到 GUI 和 macOS 助手。完整包在独立目录加入 `JeemiOffline/`，macOS 放入应用的 `Contents/Resources/` 后重新签名并验证。
+
+每个目标生成默认推荐的 `-Full` 完整包及原文件名的自动更新精简包。发布前核对 12 个归档、各自的摘要与清单、离线资源及六个目标的快照一致性。下载或核验失败时停止发布。
+
+`Bin/jeemi/` 保留常规发布目录；GitHub 专用 ZIP 或 tar.gz、归档摘要及版本清单位于 `Bin/github/`。macOS 使用 `ditto` 归档，Linux 使用 tar.gz 保留执行权限。下载后的包包含自己的 `SHA256SUMS`，Release 另附所有归档的总摘要。
 
 Windows ZIP 使用系统目录中的 `System32\tar.exe`（bsdtar），避免 Git Bash 的同名 GNU tar 把盘符当成远程地址。运行构建工具时须保留 Windows 的 `SystemRoot` 或 `WINDIR` 环境变量。工具与 ZIP 格式说明见 [Microsoft tar 文档](https://learn.microsoft.com/en-us/windows/tar/)。
 

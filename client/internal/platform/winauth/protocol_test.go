@@ -1,6 +1,40 @@
 package winauth
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+
+	"jeemi/internal/runtimeconfig"
+)
+
+func TestTUNGuardProtocolNarrowRequest(t *testing.T) {
+	p := runtimeconfig.DefaultPreferences()
+	p.ProxyMode = runtimeconfig.ProxyModeTUN
+	r := Request{Operation: "guard-tun", Preferences: &p, StalePort: 7897}
+	check := func(want bool) {
+		t.Helper()
+		raw, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := decodeRequest(raw); (err == nil) != want {
+			t.Fatalf("want allowed=%v, err=%v", want, err)
+		}
+	}
+	check(true)
+	r.StalePort = uint16(p.ListenPort)
+	check(false)
+	r.StalePort = 7897
+	p.TUNAutoRoute = false
+	check(false)
+	p.TUNAutoRoute = true
+	p.ProxyMode = runtimeconfig.ProxyModeSystemProxy
+	check(false)
+	r.Operation = "proxy"
+	check(false)
+	r.StalePort = 0
+	check(true)
+}
 
 func TestHelperProtocolRejectsGenericPrivilegeRequests(t *testing.T) {
 	for _, data := range []string{

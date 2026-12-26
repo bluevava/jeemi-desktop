@@ -7,8 +7,9 @@ import {
 import { Alert, App, Button, Card, Input, Spin, Tag } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
+import { resolveReturnPath } from "../../../app/navigation";
 import { useUnsavedChangesGuard } from "../../../app/navigationGuard/NavigationGuardContext";
 import { FeatureHelp } from "../../../components/help/FeatureHelp";
 import { ConfigurationViewer } from "../../../components/configuration/ConfigurationViewer";
@@ -42,7 +43,9 @@ export function LocalScriptEditorPage() {
   const { t } = useTranslation();
   const { modal } = App.useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const { id } = useParams<{ id: string }>();
+  const returnTo = resolveReturnPath(location.state, "/config?section=scripts");
   const [draft, setDraft] = useState<SaveLocalScriptInput>(emptyDraft);
   const [savedScript, setSavedScript] = useState<LocalScript | null>(null);
   const [initialSignature, setInitialSignature] = useState("");
@@ -96,9 +99,12 @@ export function LocalScriptEditorPage() {
   }, [id]);
 
   const cancel = () => {
-    if (!navigationGuard.canLeave()) return;
-    navigationGuard.clear();
-    navigate("/config?section=scripts");
+    void navigationGuard.canLeave().then((allowed) => {
+      if (allowed) {
+        navigationGuard.clear();
+        navigate(returnTo);
+      }
+    });
   };
 
   const runTest = async () => {
@@ -127,7 +133,7 @@ export function LocalScriptEditorPage() {
       const saved = await saveLocalScript(draft);
       setDraft(scriptEditorInput(saved));
       navigationGuard.clear();
-      navigate("/config?section=scripts");
+      navigate(returnTo);
     } catch (cause) {
       const message = errorText(cause, t("common.unknownError"));
       setError(message);
@@ -171,10 +177,10 @@ export function LocalScriptEditorPage() {
           type="error"
         />
       ) : null}
-      <Card className="local-config-metadata" variant="borderless">
+      <Card className="feature-card local-config-metadata" variant="borderless">
         <div className="local-config-metadata-grid">
           <label>
-            <span>{t("localScript.editor.name")}</span>
+            <span className="is-required">{t("localScript.editor.name")}</span>
             <Input
               maxLength={80}
               onChange={(event) =>

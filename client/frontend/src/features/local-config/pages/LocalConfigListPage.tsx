@@ -195,12 +195,54 @@ export function LocalConfigListPage() {
       <Tabs
         activeKey={selectedTab}
         onChange={(nextSection) => {
-          if (guard.canLeave() && isConfigSection(nextSection)) {
-            setSection(nextSection);
-            setSearchParams({ section: nextSection }, { replace: true });
-          }
+          if (!isConfigSection(nextSection)) return;
+          void guard.canLeave().then((allowed) => {
+            if (allowed) {
+              guard.clear();
+              setSection(nextSection);
+              setSearchParams({ section: nextSection }, { replace: true });
+            }
+          });
         }}
         className="local-config-library-tabs"
+        tabBarExtraContent={
+          <nav
+            aria-label={t("resourceLibrary.hierarchyAria")}
+            className="config-hierarchy-trail"
+          >
+            {(
+              [
+                ["configs", "resourceLibrary.hierarchyConfigs"],
+                ["groups", "resourceLibrary.hierarchyGroups"],
+                ["ruleSets", "resourceLibrary.hierarchyRuleSets"],
+              ] as const
+            ).map(([key, labelKey], index) => (
+              <span className="config-hierarchy-step" key={key}>
+                {index > 0 ? (
+                  <span aria-hidden="true" className="config-hierarchy-sep">
+                    ›
+                  </span>
+                ) : null}
+                <button
+                  aria-current={selectedTab === key ? "page" : undefined}
+                  className={`config-hierarchy-link${selectedTab === key ? " is-active" : ""}`}
+                  onClick={() => {
+                    void guard.canLeave().then((allowed) => {
+                      if (allowed) {
+                        guard.clear();
+                        setSection(key);
+                        setSearchParams({ section: key }, { replace: true });
+                      }
+                    });
+                  }}
+                  type="button"
+                >
+                  {t(labelKey)}
+                </button>
+              </span>
+            ))}
+          </nav>
+        }
         items={[
           {
             key: "scripts",
@@ -229,126 +271,152 @@ export function LocalConfigListPage() {
               count: state.configs.length,
             }),
             children: (
-              <div className="local-config-card-grid">
+              <div className="local-config-section-stack">
                 <LocalConfigPresets
                   busy={busyID}
                   onCreate={(kind) => void createPreset(kind)}
                 />
-                {state.configs.map((config) => (
-                  <Card
-                    className="local-config-card"
-                    key={config.id}
-                    loading={busyID === config.id}
-                    variant="borderless"
-                  >
-                    <div className="local-config-card-heading">
-                      <div className="local-config-card-identity">
-                        <span className="local-config-card-icon">
-                          <FileTextOutlined />
-                        </span>
-                        <span className="local-config-card-copy">
-                          <strong title={config.name}>
-                            <FlagText>{config.name}</FlagText>
-                          </strong>
-                          <small title={config.description}>
-                            {config.description ||
-                              t("localConfig.list.noDescription")}
-                          </small>
+                <div className="local-config-card-grid">
+                  {state.configs.map((config) => (
+                    <Card
+                      className="local-config-card is-clickable"
+                      key={config.id}
+                      loading={busyID === config.id}
+                      onClick={(event) => {
+                        const target = event.target as HTMLElement;
+                        if (
+                          busyID !== null ||
+                          target.closest(
+                            "button, a, input, [role='switch'], [role='checkbox'], [role='menuitem'], .ant-dropdown",
+                          )
+                        ) {
+                          return;
+                        }
+                        navigate(`/config/${config.id}/edit`);
+                      }}
+                      onKeyDown={(event) => {
+                        if (
+                          event.target === event.currentTarget &&
+                          busyID === null &&
+                          (event.key === "Enter" || event.key === " ")
+                        ) {
+                          event.preventDefault();
+                          navigate(`/config/${config.id}/edit`);
+                        }
+                      }}
+                      role="button"
+                      tabIndex={busyID === null ? 0 : -1}
+                      variant="borderless"
+                    >
+                      <div className="local-config-card-heading">
+                        <div className="local-config-card-identity">
+                          <span className="local-config-card-icon">
+                            <FileTextOutlined />
+                          </span>
+                          <span className="local-config-card-copy">
+                            <strong title={config.name}>
+                              <FlagText>{config.name}</FlagText>
+                            </strong>
+                            <small title={config.description}>
+                              {config.description ||
+                                t("localConfig.list.noDescription")}
+                            </small>
+                          </span>
+                        </div>
+                        <span onClick={(event) => event.stopPropagation()}>
+                          <Dropdown
+                            disabled={busyID !== null}
+                            menu={{
+                              items: [
+                                {
+                                  key: "edit",
+                                  icon: <EditOutlined />,
+                                  label: t("localConfig.list.edit"),
+                                },
+                                {
+                                  key: "export",
+                                  icon: <ExportOutlined />,
+                                  label: t("localPackage.export"),
+                                },
+                                {
+                                  key: "import",
+                                  icon: <ImportOutlined />,
+                                  label: t("localPackage.import"),
+                                },
+                                {
+                                  key: "delete",
+                                  danger: true,
+                                  icon: <DeleteOutlined />,
+                                  label: t("localConfig.list.delete"),
+                                },
+                              ],
+                              onClick: ({ key }) => {
+                                if (key === "edit") {
+                                  navigate(`/config/${config.id}/edit`);
+                                } else if (key === "delete") {
+                                  confirmDelete(config);
+                                } else if (key === "export") {
+                                  void transfer.exportPackage(
+                                    "local-config",
+                                    config.id,
+                                  );
+                                } else if (key === "import") {
+                                  void transfer.importPackage(
+                                    "local-config",
+                                    config.id,
+                                  );
+                                }
+                              },
+                            }}
+                            trigger={["click"]}
+                          >
+                            <Button
+                              aria-label={t("localConfig.list.menu", {
+                                name: config.name,
+                              })}
+                              icon={<MoreOutlined />}
+                              type="text"
+                            />
+                          </Dropdown>
                         </span>
                       </div>
-                      <Dropdown
-                        disabled={busyID !== null}
-                        menu={{
-                          items: [
-                            {
-                              key: "edit",
-                              icon: <EditOutlined />,
-                              label: t("localConfig.list.edit"),
-                            },
-                            {
-                              key: "export",
-                              icon: <ExportOutlined />,
-                              label: t("localPackage.export"),
-                            },
-                            {
-                              key: "import",
-                              icon: <ImportOutlined />,
-                              label: t("localPackage.import"),
-                            },
-                            {
-                              key: "delete",
-                              danger: true,
-                              icon: <DeleteOutlined />,
-                              label: t("localConfig.list.delete"),
-                            },
-                          ],
-                          onClick: ({ key }) => {
-                            if (key === "edit") {
-                              navigate(`/config/${config.id}/edit`);
-                            } else if (key === "delete") {
-                              confirmDelete(config);
-                            } else if (key === "export") {
-                              void transfer.exportPackage(
-                                "local-config",
-                                config.id,
-                              );
-                            } else if (key === "import") {
-                              void transfer.importPackage(
-                                "local-config",
-                                config.id,
-                              );
-                            }
-                          },
-                        }}
-                        trigger={["click"]}
-                      >
-                        <Button
-                          aria-label={t("localConfig.list.menu", {
-                            name: config.name,
-                          })}
-                          icon={<MoreOutlined />}
-                          type="text"
-                        />
-                      </Dropdown>
-                    </div>
 
-                    {config.staticValidationStatus === "references_invalid" ? (
-                      <Tag color="warning">
-                        {t("localConfig.redesign.repairReferences")}
-                      </Tag>
-                    ) : null}
-                    <div className="local-config-card-facts">
-                      <span>
-                        <strong>{config.enabledFieldCount}</strong>
-                        {t("localConfig.list.enabledFields")}
-                      </span>
-                      <span>
-                        <strong>{config.ruleProviderCount}</strong>
-                        {t("localConfig.list.ruleProviders")}
-                      </span>
-                      <span>
-                        <strong>{config.strategyGroupCount}</strong>
-                        {t("localConfig.list.strategyGroups")}
-                      </span>
-                    </div>
+                      <div className="local-config-card-meta-line">
+                        {config.staticValidationStatus ===
+                        "references_invalid" ? (
+                          <Tag color="warning" variant="filled">
+                            {t("localConfig.redesign.repairReferences")}
+                          </Tag>
+                        ) : (
+                          <span>
+                            <strong>{config.strategyGroupCount}</strong>{" "}
+                            {t("localConfig.list.strategyGroups")} ·{" "}
+                            <strong>{config.ruleProviderCount}</strong>{" "}
+                            {t("localConfig.list.ruleProviders")} ·{" "}
+                            <strong>{config.enabledFieldCount}</strong>{" "}
+                            {t("localConfig.list.enabledFields")}
+                          </span>
+                        )}
+                      </div>
 
-                    <time dateTime={config.updatedAt}>
-                      {t("localConfig.list.updatedAt")}
-                      {" · "}
-                      {new Intl.DateTimeFormat(i18n.language, {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      }).format(new Date(config.updatedAt))}
-                    </time>
-                  </Card>
-                ))}
+                      <time dateTime={config.updatedAt}>
+                        {t("localConfig.list.updatedAt")}
+                        {" · "}
+                        {new Intl.DateTimeFormat(i18n.language, {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        }).format(new Date(config.updatedAt))}
+                      </time>
+                    </Card>
+                  ))}
 
-                <LibraryCreateCard
-                  className="local-config-create-card"
-                  help={<FeatureHelp compact topic="localConfig" />}
-                  onCreate={() => navigate("/config/new")}
-                  title={t("localConfig.list.create")}
-                />
+                  <LibraryCreateCard
+                    className="local-config-create-card"
+                    help={<FeatureHelp compact topic="localConfig" />}
+                    onCreate={() => navigate("/config/new")}
+                    title={t("localConfig.list.create")}
+                  />
+                </div>
               </div>
             ),
           },

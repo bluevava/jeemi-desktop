@@ -32,6 +32,7 @@ import {
   shouldShowMihomoUptime,
 } from "./runtimePresentation";
 import { RuntimeUptimeLabels } from "./RuntimeUptimeLabels";
+import { WindowsNetworkStatus } from "./WindowsNetworkStatus";
 import type { RuntimePreferencesEditorState } from "./useRuntimePreferencesDraft";
 
 const transitionalStates = new Set([
@@ -173,6 +174,9 @@ export function RuntimeStatusHero({ preferences }: RuntimeStatusHeroProps) {
                 type="button"
               >
                 <ReloadOutlined />
+                <span className="connection-orb-action-label">
+                  {t("action.restartShort")}
+                </span>
               </button>
             </Tooltip>
             <Tooltip placement="bottom" title={t("action.stop")}>
@@ -183,6 +187,9 @@ export function RuntimeStatusHero({ preferences }: RuntimeStatusHeroProps) {
                 type="button"
               >
                 <StopFilled />
+                <span className="connection-orb-action-label">
+                  {t("action.stopShort")}
+                </span>
               </button>
             </Tooltip>
           </div>
@@ -266,6 +273,13 @@ export function RuntimeStatusHero({ preferences }: RuntimeStatusHeroProps) {
             <ExclamationCircleFilled />
             <span>{health}</span>
           </button>
+        ) : runtime?.platform.os === "windows" && running && aligned &&
+            !transitioning && !healthError && mihomo?.network ? (
+          <WindowsNetworkStatus
+            key={mihomo.generationId}
+            generationID={mihomo.generationId}
+            report={mihomo.network}
+          />
         ) : (
           <div className={`runtime-health-summary${healthClass}`}>
             {healthError ? (
@@ -296,42 +310,67 @@ export function RuntimeStatusHero({ preferences }: RuntimeStatusHeroProps) {
           </div>
         ) : (
           <>
-            <Segmented
-              aria-label={t("home.runtimePreferences.proxyMode")}
-              block
-              onChange={(value) =>
-                preferences.updateDraft({ proxyMode: value as ProxyMode })
+            <div className="overview-mode-group">
+              <span className="overview-mode-label">
+                {t("home.runtimePreferences.proxyMode")}
+              </span>
+              <Segmented
+                aria-label={t("home.runtimePreferences.proxyMode")}
+                block
+                onChange={(value) =>
+                  preferences.updateDraft({ proxyMode: value as ProxyMode })
+                }
+                options={(["system_proxy", "tun"] as const).map((value) => ({
+                  label: t(`home.runtimePreferences.proxyModes.${value}`),
+                  value,
+                }))}
+                value={preferences.draft.proxyMode}
+              />
+            </div>
+            <div className="overview-mode-group">
+              <span className="overview-mode-label">
+                {t("home.runtimePreferences.outboundMode")}
+              </span>
+              <Segmented
+                aria-label={t("home.runtimePreferences.outboundMode")}
+                block
+                onChange={(value) =>
+                  preferences.updateDraft({ outboundMode: value as OutboundMode })
+                }
+                options={(["rule", "global", "direct"] as const).map((value) => ({
+                  label: t(`home.runtimePreferences.outboundModes.${value}`),
+                  value,
+                }))}
+                value={preferences.draft.outboundMode}
+              />
+            </div>
+            <Tooltip
+              title={
+                preferences.draft.proxyMode !== "tun"
+                  ? t("home.runtimePreferences.tunOnlyHint")
+                  : undefined
               }
-              options={(["system_proxy", "tun"] as const).map((value) => ({
-                label: t(`home.runtimePreferences.proxyModes.${value}`),
-                value,
-              }))}
-              value={preferences.draft.proxyMode}
-            />
-            <Segmented
-              aria-label={t("home.runtimePreferences.outboundMode")}
-              block
-              onChange={(value) =>
-                preferences.updateDraft({ outboundMode: value as OutboundMode })
-              }
-              options={(["rule", "global", "direct"] as const).map((value) => ({
-                label: t(`home.runtimePreferences.outboundModes.${value}`),
-                value,
-              }))}
-              value={preferences.draft.outboundMode}
-            />
-            <Segmented
-              aria-label={t("home.runtimePreferences.tunStack")}
-              block
-              onChange={(value) =>
-                preferences.updateDraft({ tunStack: value as TunStack })
-              }
-              options={(["system", "gvisor", "mixed", "mips"] as const).map((value) => ({
-                label: t(`home.runtimePreferences.tunStacks.${value}`),
-                value,
-              }))}
-              value={preferences.draft.tunStack}
-            />
+            >
+              <div
+                className={`overview-mode-group${preferences.draft.proxyMode !== "tun" ? " is-inactive" : ""}`}
+              >
+                <span className="overview-mode-label">
+                  {t("home.runtimePreferences.tunStack")}
+                </span>
+                <Segmented
+                  aria-label={t("home.runtimePreferences.tunStack")}
+                  block
+                  onChange={(value) =>
+                    preferences.updateDraft({ tunStack: value as TunStack })
+                  }
+                  options={(["system", "gvisor", "mixed", "mips"] as const).map((value) => ({
+                    label: t(`home.runtimePreferences.tunStacks.${value}`),
+                    value,
+                  }))}
+                  value={preferences.draft.tunStack}
+                />
+              </div>
+            </Tooltip>
             <HomeAppearanceQuickControls />
           </>
         )}

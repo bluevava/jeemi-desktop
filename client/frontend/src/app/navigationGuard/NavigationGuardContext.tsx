@@ -7,6 +7,8 @@ import {
   useRef,
   type PropsWithChildren,
 } from "react";
+import { App } from "antd";
+import { useTranslation } from "react-i18next";
 
 interface GuardState {
   dirty: boolean;
@@ -14,7 +16,8 @@ interface GuardState {
 }
 
 interface NavigationGuardValue {
-  canLeave: () => boolean;
+  canLeave: () => Promise<boolean>;
+  isDirty: () => boolean;
   clear: () => void;
   set: (state: GuardState) => void;
 }
@@ -22,7 +25,10 @@ interface NavigationGuardValue {
 const NavigationGuardContext = createContext<NavigationGuardValue | null>(null);
 
 export function NavigationGuardProvider({ children }: PropsWithChildren) {
+  const { modal } = App.useApp();
+  const { t } = useTranslation();
   const guard = useRef<GuardState>({ dirty: false, message: "" });
+  const pending = useRef<Promise<boolean> | null>(null);
 
   const set = useCallback((state: GuardState) => {
     guard.current = state;
@@ -30,13 +36,35 @@ export function NavigationGuardProvider({ children }: PropsWithChildren) {
   const clear = useCallback(() => {
     guard.current = { dirty: false, message: "" };
   }, []);
+  const isDirty = useCallback(() => guard.current.dirty, []);
   const canLeave = useCallback(() => {
     if (!guard.current.dirty) {
-      return true;
+      return Promise.resolve(true);
     }
-    return window.confirm(guard.current.message);
-  }, []);
-  const value = useMemo(() => ({ canLeave, clear, set }), [canLeave, clear, set]);
+    if (pending.current) {
+      return pending.current;
+    }
+    const prompt = new Promise<boolean>((resolve) => {
+      modal.confirm({
+        centered: true,
+        title: t("common.unsavedTitle"),
+        content: guard.current.message,
+        okText: t("common.discardChanges"),
+        cancelText: t("common.keepEditing"),
+        okButtonProps: { danger: true },
+        onOk: () => resolve(true),
+        onCancel: () => resolve(false),
+      });
+    }).finally(() => {
+      pending.current = null;
+    });
+    pending.current = prompt;
+    return prompt;
+  }, [modal, t]);
+  const value = useMemo(
+    () => ({ canLeave, isDirty, clear, set }),
+    [canLeave, isDirty, clear, set],
+  );
 
   return (
     <NavigationGuardContext.Provider value={value}>

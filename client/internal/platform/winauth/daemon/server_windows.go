@@ -21,6 +21,7 @@ import (
 	"jeemi/internal/platform/processmemory"
 	"jeemi/internal/platform/requirements"
 	"jeemi/internal/platform/winauth"
+	"jeemi/internal/runtimeconfig"
 )
 
 type server struct {
@@ -291,7 +292,7 @@ func (s *server) handle(connection net.Conn) {
 		if err == nil {
 			reply.Configuration = filepath.Join(s.cores.workspace, filepath.FromSlash(request.Configuration))
 		}
-	case "proxy":
+	case "proxy", "guard-tun":
 		if s.ownerPID != pid {
 			err = failure("authorization_identity_failed")
 			break
@@ -301,11 +302,24 @@ func (s *server) handle(connection net.Conn) {
 			err = failure("authorization_core_failed")
 			break
 		}
-		if !ownsTCP(uint32(s.cores.command.Process.Pid), uint16(request.Preferences.ListenPort), false) {
+		if !ownsTCP(uint32(s.cores.command.Process.Pid), uint16(request.Preferences.ListenPort), request.Operation == "guard-tun") {
 			err = failure("authorization_core_failed")
 			break
 		}
-		err = s.network.Apply(ctx, *request.Preferences)
+		if request.Operation == "guard-tun" {
+			guard, ok := s.network.(interface {
+				GuardTUN(context.Context, runtimeconfig.Preferences, func(uint16) bool) (bool, error)
+			})
+			if !ok {
+				err = failure("authorization_update_required")
+				break
+			}
+			reply.Redirected, err = guard.GuardTUN(ctx, *request.Preferences, func(port uint16) bool {
+				return port == request.StalePort && winauth.TCPPortUnused(port)
+			})
+		} else {
+			err = s.network.Apply(ctx, *request.Preferences)
+		}
 	case "restore":
 		err = s.network.Restore(ctx)
 		s.recovery = err != nil

@@ -16,6 +16,11 @@ import { RuleDocumentationButton } from "../../components/help/RuleDocumentation
 import { ruleMatchTypes } from "../../types/ruleSetEntry";
 import { canAppendRule, type ConnectionRuleSeed } from "./ruleEntryModel";
 import { useRuleSetEntryDraft } from "./useRuleSetEntryDraft";
+import { resourceOwners } from "../local-config/resourceLibrary";
+import {
+  policyLabel,
+  strategyGroupDisplayName,
+} from "../local-config/resourceModel";
 import { resourceDisplayName } from "../local-config/resourcePresentation";
 
 export function ConnectionRuleSetDialog({
@@ -27,8 +32,10 @@ export function ConnectionRuleSetDialog({
 }) {
   const { t } = useTranslation();
   const { message } = App.useApp();
-  const draft = useRuleSetEntryDraft(seed, () => {
-    void message.success(t("ruleSetEntry.saved"));
+  const draft = useRuleSetEntryDraft(seed, (created) => {
+    void message.success(
+      t(created ? "ruleSetEntry.savedNew" : "ruleSetEntry.saved"),
+    );
     onClose();
   });
   const selected = draft.resources?.ruleSets.find(
@@ -102,26 +109,60 @@ export function ConnectionRuleSetDialog({
               onChange={draft.setRuleSetId}
               options={[
                 { value: "", label: t("ruleSetEntry.newRuleSet") },
-                ...(draft.resources?.ruleSets ?? []).map((item) => ({
-                  value: item.id,
-                  label: `${resourceDisplayName(item)} (${item.behavior})${item.sourceType === "http" ? " · " + t("ruleSetEntry.remote") : ""}`,
-                  disabled: item.sourceType !== "inline",
-                })),
+                ...(draft.resources?.ruleSets ?? []).map((item) => {
+                  const owners = draft.resources
+                    ? resourceOwners(draft.resources, item.id)
+                    : [];
+                  const owner = owners[0];
+                  const behavior = t(
+                    `resourceLibrary.behaviorShort.${item.behavior}`,
+                  );
+                  const ownerText = owner
+                    ? owner.kind === "selector"
+                      ? strategyGroupDisplayName(owner)
+                      : `${strategyGroupDisplayName(owner)} · ${policyLabel(owner, t)}`
+                    : "";
+                  const baseLabel = ownerText
+                    ? t("ruleSetEntry.optionWithOwner", {
+                        name: resourceDisplayName(item),
+                        behavior,
+                        owner: ownerText,
+                      })
+                    : t("ruleSetEntry.optionUnlinked", {
+                        name: resourceDisplayName(item),
+                        behavior,
+                      });
+                  return {
+                    value: item.id,
+                    label:
+                      item.sourceType === "http"
+                        ? `${baseLabel} · ${t("ruleSetEntry.remote")}`
+                        : baseLabel,
+                    disabled: item.sourceType !== "inline",
+                  };
+                }),
               ]}
             />
           </div>
           {!draft.ruleSetId && (
-            <div className="rule-entry-field">
-              <label htmlFor="rule-entry-name">
-                {t("localConfig.resources.name")}
-              </label>
-              <Input
-                id="rule-entry-name"
-                maxLength={80}
-                value={draft.name}
-                onChange={(event) => draft.setName(event.target.value)}
+            <>
+              <div className="rule-entry-field">
+                <label className="is-required" htmlFor="rule-entry-name">
+                  {t("localConfig.resources.name")}
+                </label>
+                <Input
+                  id="rule-entry-name"
+                  maxLength={80}
+                  value={draft.name}
+                  onChange={(event) => draft.setName(event.target.value)}
+                />
+              </div>
+              <Alert
+                type="info"
+                showIcon
+                description={t("ruleSetEntry.newRuleSetHint")}
               />
-            </div>
+            </>
           )}
           <div className="rule-entry-field">
             <label htmlFor="rule-entry-type">

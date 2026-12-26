@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { visibleNavigationItems } from "../../app/navigation";
@@ -7,6 +7,7 @@ import { useRuntimeStatus } from "../../app/runtime/RuntimeStatusContext";
 
 export function BottomNavigation() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const navigationGuard = useNavigationGuard();
   const { runtimePreferences } = useRuntimeStatus();
   const items = visibleNavigationItems(runtimePreferences?.logLevel);
@@ -21,9 +22,16 @@ export function BottomNavigation() {
             }
             key={item.path}
             onClick={(event) => {
-              if (!navigationGuard.canLeave()) {
-                event.preventDefault();
+              if (!navigationGuard.isDirty()) {
+                return;
               }
+              event.preventDefault();
+              void navigationGuard.canLeave().then((allowed) => {
+                if (allowed) {
+                  navigationGuard.clear();
+                  navigate(item.path);
+                }
+              });
             }}
             to={item.path}
           >

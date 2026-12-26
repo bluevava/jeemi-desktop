@@ -17,7 +17,7 @@ import { unnamedRuleSetName, type ConnectionRuleSeed } from "./ruleEntryModel";
 
 export function useRuleSetEntryDraft(
   seed: ConnectionRuleSeed,
-  onSaved: () => void,
+  onSaved: (created: boolean) => void,
 ) {
   const { t } = useTranslation();
   const [resources, setResources] = useState<LocalConfigResourceState | null>(
@@ -121,7 +121,7 @@ export function useRuleSetEntryDraft(
     setSaveError("");
     try {
       await saveRuleSetEntry(input);
-      onSaved();
+      onSaved(!input.ruleSetId);
     } catch (cause) {
       const message = errorText(cause, t("common.unknownError"));
       const code = /^rule entry: ([a-zA-Z]+)$/.exec(message)?.[1];

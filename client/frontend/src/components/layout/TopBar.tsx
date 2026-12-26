@@ -79,7 +79,9 @@ export function TopBar() {
           title={
             settingsMode
               ? t("settings.currentPage")
-              : t("settings.openPage", { page: t(activeItem.labelKey) })
+              : activeItem.settingsMode === "none"
+                ? t("settings.noPageSettings", { page: t(activeItem.labelKey) })
+                : t("settings.openPage", { page: t(activeItem.labelKey) })
           }
         >
           <span className="top-bar-button-slot">
@@ -87,18 +89,25 @@ export function TopBar() {
               aria-label={
                 settingsMode
                   ? t("settings.currentPage")
-                  : t("settings.openPage", {
-                      page: t(activeItem.labelKey),
-                    })
+                  : activeItem.settingsMode === "none"
+                    ? t("settings.noPageSettings", {
+                        page: t(activeItem.labelKey),
+                      })
+                    : t("settings.openPage", {
+                        page: t(activeItem.labelKey),
+                      })
               }
               aria-pressed={settingsMode}
               className={`page-settings-button${settingsMode ? " active" : ""}`}
-              disabled={settingsMode}
+              disabled={settingsMode || activeItem.settingsMode === "none"}
               icon={<SettingOutlined />}
               onClick={() => {
-                if (navigationGuard.canLeave()) {
-                  navigate(activeItem.settingsPath);
-                }
+                void navigationGuard.canLeave().then((allowed) => {
+                  if (allowed) {
+                    navigationGuard.clear();
+                    navigate(activeItem.settingsPath);
+                  }
+                });
               }}
               size="small"
               type="text"

@@ -1,5 +1,6 @@
 import type { ResourceDeleteInput } from "../types/localConfig";
 import defaultFakeIPFilter from "../../../internal/runtimeconfig/fake_ip_filter.json";
+import defaultNameservers from "../../../internal/runtimeconfig/nameservers.json";
 import type { MacNetworkAuthorizationStatus } from "../types/macNetwork";
 import type { ChainProxyAPI } from "./chainProxyBridge";
 import type { ExternalUIAPI } from "./externalUIBridge";
@@ -116,6 +117,7 @@ declare global {
             OpenUIDiagnosticsDirectory: () => Promise<void>;
             ReloadInterface: () => Promise<void>;
             RefreshRuntimeStatus: () => Promise<RuntimeStatus>;
+            CheckWindowsNetwork: (generationID: string, repair: boolean) => Promise<void>;
             StartProxy: () => Promise<RuntimeStatus>;
             CancelCoreAuthorization: () => Promise<void>;
             GetProxyAuthorization: () => Promise<ProxyAuthorizationStatus>;
@@ -141,6 +143,7 @@ declare global {
             UpdateRuntimeRuleProvider: (name: string) => Promise<void>;
             UpdateRuntimeProxyProvider: (name: string) => Promise<void>;
             GetRuntimePreferences: () => Promise<RuntimePreferences>;
+            RestoreRuntimeDefaults: () => Promise<RuntimePreferences>;
             GetDefaultLANBypassRules: () => Promise<string[]>;
             ValidateRuntimeYAMLFragment: (
               input: RuntimeYamlFragmentInput,
@@ -411,7 +414,7 @@ const browserRuntimePreferencesFallback: RuntimePreferences = {
   allowLan: false,
   tunStack: "system",
   logLevel: "silent",
-  findProcessMode: "strict",
+  findProcessMode: "always",
   externalUIEnabled: false,
   externalUIVersion: "",
   ipv6: true,
@@ -421,18 +424,18 @@ const browserRuntimePreferencesFallback: RuntimePreferences = {
   dnsUseHosts: false,
   dnsEnhancedMode: "fake-ip",
   dnsFakeIpRange: "198.18.0.1/16",
-  dnsFakeIpRange6: "fdfe:dcba:9876::1/64",
+  dnsFakeIpRange6: "fc00::/18",
   tunAutoRoute: true,
   tunAutoDetectInterface: true,
   tunRouteExcludeAddress: [],
   tunRouteExcludeAddressEnabled: false,
   tunRouteExcludeAddressMerge: "append",
-  dnsNameservers: ["114.114.114.114", "223.5.5.5"],
+  dnsNameservers: [...defaultNameservers],
   dnsNameserverEnabled: true,
   dnsNameserverMerge: "append",
   dnsFakeIpFilter: [...defaultFakeIPFilter],
   dnsFakeIpFilterEnabled: true,
-  dnsFakeIpFilterMerge: "override",
+  dnsFakeIpFilterMerge: "append",
   dnsProxyServerNameservers: [],
   dnsProxyServerNameserverEnabled: false,
   dnsProxyServerNameserverMerge: "append",
@@ -521,6 +524,10 @@ export async function refreshRuntimeStatus(): Promise<RuntimeStatus> {
   return binding ? binding.RefreshRuntimeStatus() : browserFallback.runtime;
 }
 
+export function checkWindowsNetwork(generationID: string, repair: boolean) {
+  return requireAppBinding().CheckWindowsNetwork(generationID, repair);
+}
+
 export async function startProxy(): Promise<RuntimeStatus> {
   return requireAppBinding().StartProxy();
 }
@@ -594,6 +601,10 @@ export async function saveRuntimePreferences(
   input: RuntimePreferences,
 ): Promise<RuntimePreferences> {
   return requireAppBinding().SaveRuntimePreferences(input);
+}
+
+export async function restoreRuntimeDefaults(): Promise<RuntimePreferences> {
+  return requireAppBinding().RestoreRuntimeDefaults();
 }
 
 export async function getMihomoVersionState(): Promise<MihomoVersionManagerState> {

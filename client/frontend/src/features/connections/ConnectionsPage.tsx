@@ -3,6 +3,8 @@ import {
   CloseCircleOutlined,
   DeleteOutlined,
   LinkOutlined,
+  PauseOutlined,
+  PlayCircleOutlined,
   SearchOutlined,
 } from "@ant-design/icons";
 import {
@@ -59,6 +61,7 @@ export function ConnectionsPage() {
   const [closeAllBusy, setCloseAllBusy] = useState(false);
   const [operationError, setOperationError] = useState(false);
   const [updatedAt, setUpdatedAt] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [inspectedConnection, setInspectedConnection] =
     useState<MihomoConnection | null>(null);
   const session = runtime?.mihomo.controllerSession ?? null;
@@ -71,8 +74,16 @@ export function ConnectionsPage() {
     setSnapshot(null);
     setUpdatedAt(0);
     setOperationError(false);
+    setPaused(false);
+  }, [runtime?.mihomo.generationId, session?.id]);
+
+  useEffect(() => {
+    setOperationError(false);
     if (!isWindowVisible || !liveDataReady || !runtimeReady || !session) {
       setStreamState("offline");
+      return () => undefined;
+    }
+    if (paused) {
       return () => undefined;
     }
 
@@ -87,6 +98,7 @@ export function ConnectionsPage() {
   }, [
     isWindowVisible,
     liveDataReady,
+    paused,
     runtime?.mihomo.generationId,
     runtimeReady,
     session?.id,
@@ -214,6 +226,15 @@ export function ConnectionsPage() {
               prefix={<SearchOutlined />}
               value={query}
             />
+            <Tooltip title={t(paused ? "connections.resume" : "connections.pause")}>
+              <Button
+                aria-label={t(paused ? "connections.resume" : "connections.pause")}
+                disabled={!runtimeReady}
+                icon={paused ? <PlayCircleOutlined /> : <PauseOutlined />}
+                onClick={() => setPaused((current) => !current)}
+                type={paused ? "primary" : "default"}
+              />
+            </Tooltip>
             <Button
               danger
               disabled={
@@ -241,6 +262,12 @@ export function ConnectionsPage() {
         {!runtimeReady ? (
           <Alert
             description={t("connections.requiresCore")}
+            showIcon
+            type="info"
+          />
+        ) : paused ? (
+          <Alert
+            description={t("connections.paused")}
             showIcon
             type="info"
           />
@@ -275,7 +302,19 @@ export function ConnectionsPage() {
                 : "connections.empty",
             )}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-          />
+          >
+            {query.trim() || routeFilter !== "all" ? (
+              <Button
+                onClick={() => {
+                  setQuery("");
+                  setRouteFilter("all");
+                }}
+                size="small"
+              >
+                {t("common.clearFilters")}
+              </Button>
+            ) : null}
+          </Empty>
         ) : (
           <div className={`connection-list${live ? "" : " stale"}`}>
             {connections.map((connection) => {

@@ -5,14 +5,12 @@ package systemproxy
 import (
 	"context"
 	"fmt"
-	"syscall"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
 const internetSettingsKey = `Software\Microsoft\Windows\CurrentVersion\Internet Settings`
-
-const defaultProxyBypass = "localhost;127.*;192.168.*;10.*;172.16.*;172.17.*;172.18.*;172.19.*;172.20.*;172.21.*;172.22.*;172.23.*;172.24.*;172.25.*;172.26.*;172.27.*;172.28.*;172.29.*;172.30.*;172.31.*;<local>"
 
 type windowsBackend struct {
 	SID      string
@@ -35,20 +33,29 @@ func (b windowsBackend) Capture(context.Context) (snapshot, error) {
 	}
 	defer key.Close()
 	result := snapshot{Backend: "windows"}
-	if value, _, err := key.GetIntegerValue("ProxyEnable"); err == nil {
+	if value, kind, err := key.GetIntegerValue("ProxyEnable"); err == nil {
+		if kind != registry.DWORD || value > 1 {
+			return snapshot{}, registry.ErrUnexpectedType
+		}
 		result.ProxyEnableExists = true
 		result.ProxyEnable = value
 	} else if err != registry.ErrNotExist {
 		return snapshot{}, err
 	}
-	if value, _, err := key.GetStringValue("ProxyServer"); err == nil {
+	if value, kind, err := key.GetStringValue("ProxyServer"); err == nil {
+		if kind != registry.SZ {
+			return snapshot{}, registry.ErrUnexpectedType
+		}
 		result.ProxyServerExists = true
 		result.ProxyServer = value
 	} else if err != registry.ErrNotExist {
 		return snapshot{}, err
 	}
 	result.ProxyOverrideCaptured = true
-	if value, _, err := key.GetStringValue("ProxyOverride"); err == nil {
+	if value, kind, err := key.GetStringValue("ProxyOverride"); err == nil {
+		if kind != registry.SZ {
+			return snapshot{}, registry.ErrUnexpectedType
+		}
 		result.ProxyOverrideExists = true
 		result.ProxyOverride = value
 	} else if err != registry.ErrNotExist {
@@ -117,7 +124,7 @@ func (b windowsBackend) Notify(context.Context) error {
 		return nil
 	}
 
-	wininet := syscall.NewLazyDLL("wininet.dll")
+	wininet := windows.NewLazySystemDLL("wininet.dll")
 	procedure := wininet.NewProc("InternetSetOptionW")
 	for _, option := range []uintptr{39, 37} { // SETTINGS_CHANGED, REFRESH
 		result, _, callErr := procedure.Call(0, option, 0, 0)

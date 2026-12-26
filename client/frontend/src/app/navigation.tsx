@@ -23,6 +23,7 @@ export interface NavigationItem {
   id: NavigationPage;
   path: string;
   settingsPath: string;
+  settingsMode: "editable" | "readonly" | "none";
   labelKey: string;
   icon: ReactNode;
   helpTopic: HelpTopic;
@@ -34,6 +35,7 @@ export const navigationItems: NavigationItem[] = [
     id: "home",
     path: "/home",
     settingsPath: "/home/settings",
+    settingsMode: "editable",
     labelKey: "nav.home",
     icon: <HomeOutlined />,
     helpTopic: "home",
@@ -43,6 +45,7 @@ export const navigationItems: NavigationItem[] = [
     id: "subscriptions",
     path: "/subscriptions",
     settingsPath: "/subscriptions/settings",
+    settingsMode: "editable",
     labelKey: "nav.subscriptions",
     icon: <CloudOutlined />,
     helpTopic: "subscriptions",
@@ -52,6 +55,7 @@ export const navigationItems: NavigationItem[] = [
     id: "config",
     path: "/config",
     settingsPath: "/config/settings",
+    settingsMode: "readonly",
     labelKey: "nav.config",
     icon: <CodeOutlined />,
     helpTopic: "config",
@@ -61,6 +65,7 @@ export const navigationItems: NavigationItem[] = [
     id: "connections",
     path: "/connections",
     settingsPath: "/connections/settings",
+    settingsMode: "none",
     labelKey: "nav.connections",
     icon: <LinkOutlined />,
     helpTopic: "connections",
@@ -70,6 +75,7 @@ export const navigationItems: NavigationItem[] = [
     id: "logs",
     path: "/logs",
     settingsPath: "/logs/settings",
+    settingsMode: "none",
     labelKey: "nav.logs",
     icon: <FileTextOutlined />,
     helpTopic: "logs",
@@ -79,6 +85,7 @@ export const navigationItems: NavigationItem[] = [
     id: "tools",
     path: "/tools",
     settingsPath: "/tools/settings",
+    settingsMode: "none",
     labelKey: "nav.tools",
     icon: <ToolOutlined />,
     helpTopic: "tools",
@@ -126,4 +133,11 @@ export function isLocalConfigEditorPath(pathname: string): boolean {
     /^\/config\/scripts\/[a-f0-9]{32}\/edit$/.test(normalizedPath) ||
     /^\/config\/[a-f0-9]{32}\/edit$/.test(normalizedPath)
   );
+}
+
+export function resolveReturnPath(state: unknown, fallback: string): string {
+  const candidate = (state as { returnTo?: unknown } | null)?.returnTo;
+  return typeof candidate === "string" && candidate.startsWith("/")
+    ? candidate
+    : fallback;
 }

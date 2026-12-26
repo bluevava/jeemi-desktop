@@ -4,6 +4,7 @@ import {
   EditOutlined,
   FileTextOutlined,
   GlobalOutlined,
+  LinkOutlined,
   MoreOutlined,
   PlusOutlined,
   ShareAltOutlined,
@@ -15,7 +16,6 @@ import {
   Checkbox,
   Dropdown,
   Empty,
-  Tag,
   Tooltip,
 } from "antd";
 import { useTranslation } from "react-i18next";
@@ -34,13 +34,14 @@ import type {
   StrategyGroupResource,
 } from "../../../types/localConfig";
 import {
-  formatDate,
   policyLabel,
   strategyGroupDisplayName,
 } from "../resourceModel";
 import {
+  ALL_RESOURCES,
   defaultResourceFilters,
   filterResources,
+  resourceConfigurations,
   resourceDeletionPreview,
   resourceOwners,
   type ResourceKind,
@@ -72,7 +73,7 @@ function ResourceLibraryPanel({
   onError,
   kind,
 }: ResourcePanelProps & { kind: ResourceKind }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { modal, message } = App.useApp();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -211,6 +212,7 @@ function ResourceLibraryPanel({
     <Button
       disabled={busy}
       icon={<PlusOutlined />}
+      type="primary"
       onClick={
         kind === "rules" ? () => navigate("/config/rule-sets/new") : undefined
       }
@@ -248,7 +250,6 @@ function ResourceLibraryPanel({
             : "localConfig.fieldHelp.local-rule-sets"
         }
       />
-      <FeatureHelp compact translationBase="offlineConfig.help.activation" />
     </div>
   );
   return (
@@ -290,32 +291,147 @@ function ResourceLibraryPanel({
             rule?.platform &&
             state.platform &&
             rule.platform !== state.platform;
-          const parentDisabled =
-            rule &&
-            resourceOwners(state, rule.id).some((parent) => parent.disabled);
+          const owners = rule ? resourceOwners(state, rule.id) : [];
+          const configs = group
+            ? resourceConfigurations(state, "groups", group.id)
+            : [];
+          const parentDisabled = owners.some((parent) => parent.disabled);
           const checked = selected.includes(item.id);
+          const editRoute = `/config/${kind === "groups" ? "groups" : "rule-sets"}/${item.id}/edit`;
+
+          const tone = group
+            ? group.kind === "selector"
+              ? "selector"
+              : group.policy.mode === "direct"
+                ? "direct"
+                : group.policy.mode === "reject"
+                  ? "reject"
+                  : "proxy"
+            : rule?.sourceType === "http"
+              ? "http"
+              : "inline";
+
+          const badgeText = group
+            ? group.kind === "selector"
+              ? t("localConfig.resources.groups.kinds.selector")
+              : policyLabel(group, t)
+            : rule
+              ? t(`resourceLibrary.sourceShort.${rule.sourceType}`)
+              : "";
+
+          const metaParts: string[] = [];
+          if (group) {
+            if (group.kind === "selector") {
+              metaParts.push(group.type || "select");
+              if (group.autoSelect) metaParts.push("Auto");
+            } else {
+              metaParts.push(t("localConfig.resources.groups.kinds.rule"));
+            }
+            metaParts.push(
+              group.ruleOutput === "inline" ? "inline" : "RULE-SET",
+            );
+            metaParts.push(
+              t("localConfig.resources.groups.ruleSetCount", {
+                count: group.ruleSetReferences.length,
+              }),
+            );
+          } else if (rule) {
+            metaParts.push(t(`resourceLibrary.behaviorShort.${rule.behavior}`));
+            metaParts.push(
+              rule.sourceType === "inline"
+                ? t("resourceLibrary.ruleItemsCount", {
+                    count: rule.payload.length,
+                  })
+                : rule.format.toUpperCase(),
+            );
+            if (rule.platform) {
+              metaParts.push(t(`offlineConfig.platforms.${rule.platform}`));
+            }
+            if (rule.noResolve) {
+              metaParts.push("no-resolve");
+            }
+          }
+
+          const relationText = group
+            ? configs.length === 0
+              ? t("resourceLibrary.unlinkedConfig")
+              : configs.length === 1
+                ? t("resourceLibrary.usedBy", { name: configs[0].name })
+                : t("resourceLibrary.usedByMore", {
+                    name: configs[0].name,
+                    more: configs.length - 1,
+                  })
+            : owners.length === 0
+              ? t("resourceLibrary.unlinkedGroup")
+              : t("resourceLibrary.ownerGroup", {
+                  name: strategyGroupDisplayName(owners[0]),
+                });
+          const relationTooltip = group
+            ? configs.map((entry) => entry.name).join(" · ")
+            : owners.map((entry) => strategyGroupDisplayName(entry)).join(" · ");
+          const hasRelation = group ? configs.length > 0 : owners.length > 0;
+
+          const activateCard = () => {
+            if (busy) return;
+            if (selecting) {
+              setSelected(
+                checked
+                  ? selected.filter((id) => id !== item.id)
+                  : [...selected, item.id],
+              );
+            } else {
+              navigate(editRoute);
+            }
+          };
+
           return (
             <Card
               key={item.id}
               variant="borderless"
-              className={`config-resource-card resource-library-card${checked ? " is-selected" : ""}`}
+              data-tone={tone}
+              className={`config-resource-card resource-library-card is-clickable${checked ? " is-selected" : ""}${item.disabled ? " is-disabled" : ""}`}
+              onClick={(event) => {
+                const target = event.target as HTMLElement;
+                if (
+                  target.closest(
+                    "button, a, input, [role='switch'], [role='checkbox'], [role='menuitem'], .ant-dropdown",
+                  )
+                ) {
+                  return;
+                }
+                activateCard();
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  !busy &&
+                  (event.key === "Enter" || event.key === " ")
+                ) {
+                  event.preventDefault();
+                  activateCard();
+                }
+              }}
+              role="button"
+              tabIndex={busy ? -1 : 0}
             >
               <div className="config-resource-card-heading">
                 {selecting ? (
-                  <Checkbox
-                    disabled={busy}
-                    aria-label={t("resourceLibrary.selectItem", {
-                      name: fullName,
-                    })}
-                    checked={checked}
-                    onChange={(event) =>
-                      setSelected(
-                        event.target.checked
-                          ? [...selected, item.id]
-                          : selected.filter((id) => id !== item.id),
-                      )
-                    }
-                  />
+                  <span onClick={(event) => event.stopPropagation()}>
+                    <Checkbox
+                      disabled={busy}
+                      aria-label={t("resourceLibrary.selectItem", {
+                        name: fullName,
+                      })}
+                      checked={checked}
+                      onChange={(event) =>
+                        setSelected(
+                          event.target.checked
+                            ? [...selected, item.id]
+                            : selected.filter((id) => id !== item.id),
+                        )
+                      }
+                    />
+                  </span>
                 ) : null}
                 <span className="config-resource-card-icon" aria-hidden="true">
                   {presentation.emoji ? (
@@ -335,90 +451,77 @@ function ResourceLibraryPanel({
                     <FlagText>{presentation.displayName}</FlagText>
                   </strong>
                 </Tooltip>
-                <Dropdown
-                  trigger={["click"]}
-                  menu={{
-                    items: [
-                      {
-                        key: "edit",
-                        icon: <EditOutlined />,
-                        label: t("common.edit"),
+                <span className={`resource-kind-badge tone-${tone}`}>
+                  {badgeText}
+                </span>
+                <span onClick={(event) => event.stopPropagation()}>
+                  <Dropdown
+                    trigger={["click"]}
+                    menu={{
+                      items: [
+                        {
+                          key: "edit",
+                          icon: <EditOutlined />,
+                          label: t("common.edit"),
+                        },
+                        {
+                          key: "delete",
+                          danger: true,
+                          icon: <DeleteOutlined />,
+                          label: t("common.delete"),
+                        },
+                      ],
+                      onClick: ({ key }) => {
+                        if (key === "edit") navigate(editRoute);
+                        if (key === "delete") confirmDelete([item.id]);
                       },
-                      {
-                        key: "delete",
-                        danger: true,
-                        icon: <DeleteOutlined />,
-                        label: t("common.delete"),
-                      },
-                    ],
-                    onClick: ({ key }) => {
-                      if (key === "edit")
-                        navigate(
-                          `/config/${kind === "groups" ? "groups" : "rule-sets"}/${item.id}/edit`,
-                        );
-                      if (key === "delete") confirmDelete([item.id]);
-                    },
-                  }}
-                  disabled={busy}
-                >
-                  <Button
-                    aria-label={t("localConfig.resources.actions", {
-                      name: fullName,
-                    })}
-                    icon={<MoreOutlined />}
-                    type="text"
+                    }}
                     disabled={busy}
-                  />
-                </Dropdown>
-              </div>
-              <div className="config-resource-tags">
-                {group ? (
-                  <>
-                    <Tag>
-                      {t(`localConfig.resources.groups.kinds.${group.kind}`)}
-                    </Tag>
-                    <Tag>
-                      {group.kind === "selector"
-                        ? group.type
-                        : policyLabel(group, t)}
-                    </Tag>
-                    {group.autoSelect ? <Tag>Auto</Tag> : null}
-                    <Tag>
-                      {t("localConfig.resources.groups.ruleSetCount", {
-                        count: group.ruleSetReferences.length,
+                  >
+                    <Button
+                      aria-label={t("localConfig.resources.actions", {
+                        name: fullName,
                       })}
-                    </Tag>
-                    <Tag>
-                      {group.ruleOutput === "inline" ? "inline" : "RULE-SET"}
-                    </Tag>
-                  </>
-                ) : null}
-                {rule ? (
-                  <>
-                    <Tag>{rule.sourceType}</Tag>
-                    <Tag>{rule.behavior}</Tag>
-                    {rule.platform ? (
-                      <Tag>{t(`offlineConfig.platforms.${rule.platform}`)}</Tag>
-                    ) : null}
-                    <Tag>
-                      {rule.sourceType === "inline"
-                        ? rule.payload.length
-                        : rule.format}
-                    </Tag>
-                    {rule.noResolve ? <Tag>no-resolve</Tag> : null}
-                  </>
-                ) : null}
+                      icon={<MoreOutlined />}
+                      type="text"
+                      disabled={busy}
+                    />
+                  </Dropdown>
+                </span>
               </div>
+
+              <div className="resource-card-meta" title={metaParts.join(" · ")}>
+                {metaParts.join(" · ")}
+              </div>
+
               <div className="config-resource-card-footer">
-                {wrongPlatform ? (
-                  <span>{t("resourceLibrary.notApplicable")}</span>
-                ) : parentDisabled ? (
-                  <span>{t("resourceLibrary.parentDisabled")}</span>
-                ) : (
-                  <time dateTime={item.updatedAt}>
-                    {formatDate(item.updatedAt, i18n.language)}
-                  </time>
-                )}
+                <div className="resource-card-relation-wrap">
+                  <Tooltip
+                    title={
+                      relationTooltip ? (
+                        <FlagText>{relationTooltip}</FlagText>
+                      ) : undefined
+                    }
+                  >
+                    <span
+                      className={`resource-card-relation${hasRelation ? " is-linked" : ""}`}
+                    >
+                      {hasRelation ? <LinkOutlined /> : null}
+                      <span>
+                        <FlagText>{relationText}</FlagText>
+                      </span>
+                    </span>
+                  </Tooltip>
+                  {wrongPlatform ? (
+                    <span className="resource-card-warning">
+                      {t("resourceLibrary.notApplicable")}
+                    </span>
+                  ) : parentDisabled ? (
+                    <span className="resource-card-warning">
+                      {t("resourceLibrary.parentDisabled")}
+                    </span>
+                  ) : null}
+                </div>
                 <ResourceActivationControl
                   name={fullName}
                   disabled={item.disabled}
@@ -436,7 +539,20 @@ function ResourceLibraryPanel({
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={t("resourceLibrary.empty")}
-        />
+        >
+          {items.length > 0 &&
+          (filters.query.trim() !== "" ||
+            filters.config !== ALL_RESOURCES ||
+            filters.kind !== ALL_RESOURCES ||
+            filters.groups.length > 0) ? (
+            <Button
+              onClick={() => changeFilter(defaultResourceFilters())}
+              size="small"
+            >
+              {t("common.clearFilters")}
+            </Button>
+          ) : null}
+        </Empty>
       ) : null}
     </div>
   );

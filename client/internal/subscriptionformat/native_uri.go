@@ -86,6 +86,12 @@ func parseNativeProxyURI(raw string, line int) (proxyNode, string, error) {
 			continue
 		}
 		for _, text := range query[key] {
+			if n.Protocol == "ss" && key == "plugin" && strings.Contains(text, ";") {
+				if err := mergeSIP002(values, text, line); err != nil {
+					return n, "", err
+				}
+				continue
+			}
 			value, ok := parseNativeValue(text, kind)
 			// Both historical spellings also accepted duration strings.
 			if n.Protocol == "anytls" && oneOf(key, "idle-session-check-interval", "idle-session-timeout") {

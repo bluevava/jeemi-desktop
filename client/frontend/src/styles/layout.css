@@ -240,28 +240,29 @@
 .settings-action-wrap {
   --wails-draggable: no-drag;
   position: fixed;
-  bottom: 18px;
+  bottom: 14px;
   left: 50%;
   z-index: 100;
   transform: translateX(-50%);
 }
 
 .settings-action-bar {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(126px, 1fr));
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding: 8px;
+  padding: 6px;
   border: 1px solid var(--color-border);
-  border-radius: 20px;
+  border-radius: 14px;
   background: var(--color-bg-elevated);
   box-shadow: var(--shadow-navigation);
   backdrop-filter: blur(24px) saturate(155%);
 }
 
 .settings-action-bar .ant-btn {
-  border-radius: 13px;
+  min-width: 112px;
+  border-radius: 9px;
   font-size: var(--font-size-body);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .bottom-navigation {

@@ -6,7 +6,7 @@ import "fmt"
 
 const (
 	// Also invalidates derived projections when runtime compatibility changes.
-	Version             = 5
+	Version             = 6
 	MaxBytes            = 4 << 20
 	maxLines            = 20000
 	maxLineBytes        = 384 << 10 // cert:// can carry a bounded PEM chain.

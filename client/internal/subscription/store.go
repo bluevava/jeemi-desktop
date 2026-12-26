@@ -1,7 +1,6 @@
 package subscription
 
 import (
-	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -218,7 +217,10 @@ func (s *Store) updateFromSourceCandidate(input UpdateInput, fetched FetchedCont
 		if err != nil || sourcePath != "" {
 			return Detail{}, fmt.Errorf("subscription URL source is invalid")
 		}
-		metadata.SourceURL = parsedURL.String()
+		if source := parsedURL.String(); metadata.SourceURL != source {
+			metadata.SourceURL = source
+			metadata.RemoteProfile = RemoteProfile{}
+		}
 	} else {
 		if sourcePath == "" || !validStoredFileSource(sourcePath) || input.SourceURL != "" {
 			return Detail{}, fmt.Errorf("subscription file source is invalid")
@@ -262,9 +264,7 @@ func (s *Store) updateFromSourceCandidate(input UpdateInput, fetched FetchedCont
 	metadata.CurrentRevisionID = revision.ID
 	metadata.UpdatedAt = now
 	metadata.LastFetchedAt = now
-	if fetched.RemoteProfile.hasObservedValues() {
-		metadata.RemoteProfile = observedRemoteProfile(fetched.RemoteProfile, now)
-	}
+	metadata.RemoteProfile = fetched.updatedProfile(metadata.RemoteProfile, now)
 	if !hasRevision(metadata.Revisions, revision.ID) {
 		metadata.Revisions = append(metadata.Revisions, revision)
 	}
@@ -769,7 +769,7 @@ func validateContents(format Format, contents []byte) error {
 		return fmt.Errorf("subscription configuration must contain 1 to %d bytes", maxSubscriptionBytes)
 	}
 	normalized, err := subscriptionformat.Normalize(contents)
-	if err == nil && normalized.Report.Format == "mihomo" && format == FormatJSON && !json.Valid(bytes.TrimPrefix(contents, []byte{0xef, 0xbb, 0xbf})) {
+	if err == nil && normalized.Report.Format == "mihomo" && format == FormatJSON && !json.Valid(normalized.Contents) {
 		return fmt.Errorf("subscription JSON is invalid")
 	}
 	return err

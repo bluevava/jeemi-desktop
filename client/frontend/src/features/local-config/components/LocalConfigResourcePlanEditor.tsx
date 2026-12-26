@@ -1,11 +1,13 @@
 import { flagSelectRenderers } from "../../../components/common/flagSelectRenderers";
 import { FlagText } from "../../../components/common/FlagText";
-import { emptyStrategyGroup } from "../resourceModel";
+import { emptyStrategyGroup, policyLabel } from "../resourceModel";
+import { resourceDisplayName, resourcePresentation } from "../resourcePresentation";
 import { LocalMatchControl } from "./LocalMatchControl";
 import { requiresProxySelector, strategyGroupEnabled } from "../resourceActivation";
 import { useState } from "react";
 import {
   DeleteOutlined,
+  EditOutlined,
   FileTextOutlined,
   HolderOutlined,
   LockOutlined,
@@ -26,25 +28,34 @@ interface LocalConfigResourcePlanEditorProps {
   resources: LocalConfigResourceState;
   value: LocalConfigResourcePlan;
   onChange: (value: LocalConfigResourcePlan) => void;
+  onEditGroup?: (id: string) => void;
+  onCreateGroup?: () => void;
 }
 
 export function LocalConfigRulesEditor({
   resources,
   value,
   onChange,
+  onEditGroup,
+  onCreateGroup,
 }: LocalConfigResourcePlanEditorProps) {
   const { t } = useTranslation();
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const rulesEnabled = !value.rulesDisabled;
   const disabledGroups = new Set(value.disabledStrategyGroupIds);
-  const selectedGroups = value.strategyGroupIds.map(
-    (id) =>
-      resources.strategyGroups.find((group) => group.id === id) ?? {
+  const ruleSetsById = new Map(resources.ruleSets.map((item) => [item.id, item]));
+  const selectedGroups = value.strategyGroupIds.map((id) => {
+    const found = resources.strategyGroups.find((group) => group.id === id);
+    return {
+      missing: !found,
+      group: found ?? {
         ...emptyStrategyGroup("rule"),
         id,
         name: t("localConfig.redesign.missingGroup", { id }),
       },
-  );
+    };
+  });
   const selected = new Set(value.strategyGroupIds);
   const availableGroups = resources.strategyGroups.filter(
     (group) => !selected.has(group.id),
@@ -64,7 +75,7 @@ export function LocalConfigRulesEditor({
     <div className="config-field-editor local-config-rules-editor">
       <div className="local-config-rules-activation">
         <div className="config-resource-field-label">
-          <span>{t("localConfig.editorResources.rulesEnabled")}</span>
+          <strong>{t("localConfig.editorResources.rulesEnabled")}</strong>
           <FeatureHelp
             compact
             translationBase="localConfig.editorResources.help.activation"
@@ -78,165 +89,203 @@ export function LocalConfigRulesEditor({
           }
         />
       </div>
-      <div className="local-config-rule-plan-modes">
-        <label>
-          <span>{t("localConfig.editorResources.ruleStrategy")}</span>
-          <Select
-            {...flagSelectRenderers}
-            aria-label={t("localConfig.editorResources.ruleStrategy")}
-            disabled={!rulesEnabled}
-            onSelect={(ruleStrategy) => onChange({ ...value, ruleStrategy })}
-            options={[
-              {
-                value: "prepend",
-                label: t("localConfig.editorResources.rulesPrepend"),
-              },
-              {
-                value: "append_before_terminal",
-                label: t("localConfig.editorResources.rulesBeforeTerminal"),
-              },
-              {
-                value: "replace",
-                label: t("localConfig.editorResources.rulesRebuild"),
-              },
-            ]}
-            value={value.ruleStrategy}
-          />
-        </label>
-        <LocalMatchControl
-          resources={resources}
-          value={value}
-          onChange={onChange}
-        />
-      </div>
-      {rulesEnabled &&
-        value.ruleStrategy === "replace" &&
-        !selectedGroups.some(
-          (group) => group.kind === "selector" && strategyGroupEnabled(value, group),
-        ) && (
-          <Alert
-            showIcon
-            type="warning"
-            title={t("localConfig.editorResources.rebuildSelectorRequired")}
-          />
-        )}
-      <DefaultProxySelector
-        resources={resources}
-        value={value}
-        onChange={onChange}
-      />
 
-      <section className="local-config-ordered-groups">
+      <section className="local-config-plan-step local-config-ordered-groups">
         <div className="local-config-ordered-groups-heading">
-          <div>
-            <strong>{t("localConfig.editorResources.groupsTitle")}</strong>
+          <div className="local-config-plan-step-title">
+            <span className="local-config-step-index">1</span>
+            <strong>{t("localConfig.editorResources.stepGroups")}</strong>
           </div>
-          <Select<string>
-            {...flagSelectRenderers}
-            disabled={!rulesEnabled || availableGroups.length === 0}
-            onSelect={(id) =>
-              onChange({
-                ...value,
-                strategyGroupIds: [...value.strategyGroupIds, id],
-              })
-            }
-            options={availableGroups.map((group) => ({
-              value: group.id,
-              label: `${strategyGroupDisplayName(group)} · ${t(
-                `localConfig.resources.groups.kinds.${group.kind}`,
-              )}`,
-            }))}
-            placeholder={
-              resources.strategyGroups.length > 0
-                ? t("localConfig.editorResources.addGroup")
-                : t("localConfig.editorResources.groupsEmpty")
-            }
-            suffixIcon={<PlusOutlined />}
-            value={undefined}
-          />
+          <div className="local-config-ordered-groups-controls">
+            <Select<string>
+              {...flagSelectRenderers}
+              showSearch
+              optionFilterProp="label"
+              disabled={!rulesEnabled || availableGroups.length === 0}
+              onSelect={(id) =>
+                onChange({
+                  ...value,
+                  strategyGroupIds: [...value.strategyGroupIds, id],
+                })
+              }
+              options={availableGroups.map((group) => ({
+                value: group.id,
+                label: `${strategyGroupDisplayName(group)} · ${
+                  group.kind === "selector"
+                    ? t("localConfig.resources.groups.kinds.selector")
+                    : `${t("localConfig.resources.groups.kinds.rule")}（${policyLabel(group, t)}）`
+                }`,
+              }))}
+              placeholder={
+                resources.strategyGroups.length > 0
+                  ? t("localConfig.editorResources.addGroup")
+                  : t("localConfig.editorResources.groupsEmpty")
+              }
+              suffixIcon={<PlusOutlined />}
+              value={undefined}
+            />
+            {resources.strategyGroups.length === 0 && onCreateGroup ? (
+              <Button icon={<PlusOutlined />} onClick={onCreateGroup}>
+                {t("localConfig.editorResources.createGroupShortcut")}
+              </Button>
+            ) : null}
+          </div>
         </div>
         {selectedGroups.length > 0 ? (
           <div className="local-config-ordered-group-list">
-            {selectedGroups.map((group, index) => (
-              <div
-                className={`local-config-ordered-group-row${!strategyGroupEnabled(value, group) ? " is-disabled" : ""}`}
-                draggable={rulesEnabled}
-                key={group.id}
-                onDragEnd={() => setDraggedIndex(null)}
-                onDragOver={(event) => event.preventDefault()}
-                onDragStart={() => setDraggedIndex(index)}
-                onDrop={() => {
-                  if (rulesEnabled && draggedIndex !== null) {
-                    moveGroup(draggedIndex, index);
-                  }
-                  setDraggedIndex(null);
-                }}
-              >
-                <HolderOutlined className="strategy-drag-handle" />
-                <span className="local-config-ordered-group-icon">
-                  {group.kind === "selector" ? (
-                    <ShareAltOutlined />
-                  ) : (
-                    <FileTextOutlined />
-                  )}
-                </span>
-                <div>
-                  <strong><FlagText>{strategyGroupDisplayName(group)}</FlagText></strong>
-                  <small>
-                    {t(`localConfig.resources.groups.kinds.${group.kind}`)} ·{" "}
-                    {group.ruleOutput === "inline" ? "inline" : "RULE-SET"} ·{" "}
-                    {t("localConfig.resources.groups.ruleSetCount", {
-                      count: group.ruleSetReferences.length,
-                    })}
-                    {group.disabled ? ` · ${t("offlineConfig.sharedDisabled")}` : ""}
-                  </small>
-                </div>
-                <Tag>{index + 1}</Tag>
-                <Tooltip
-                  title={t("localConfig.editorResources.groupEnabled", {
-                    name: strategyGroupDisplayName(group),
-                  })}
-                >
-                  <Switch
-                    aria-label={t("localConfig.editorResources.groupEnabled", {
-                      name: strategyGroupDisplayName(group),
-                    })}
-                    checked={!group.disabled && !disabledGroups.has(group.id)}
-                    disabled={!rulesEnabled || group.disabled}
-                    size="small"
-                    onChange={(enabled) =>
-                      onChange({
-                        ...value,
-                        disabledStrategyGroupIds: enabled
-                          ? value.disabledStrategyGroupIds.filter(
-                              (id) => id !== group.id,
-                            )
-                          : [...value.disabledStrategyGroupIds, group.id],
-                      })
-                    }
-                  />
-                </Tooltip>
-                <Button
-                  aria-label={t("localConfig.editorResources.removeGroup")}
-                  danger
-                  disabled={!rulesEnabled}
-                  icon={<DeleteOutlined />}
-                  onClick={() =>
-                    onChange({
-                      ...value,
-                      strategyGroupIds: value.strategyGroupIds.filter(
-                        (id) => id !== group.id,
-                      ),
-                      disabledStrategyGroupIds:
-                        value.disabledStrategyGroupIds.filter(
-                          (id) => id !== group.id,
-                        ),
+            {selectedGroups.map(({ group, missing }, index) => {
+              const presentation = resourcePresentation(group);
+              const enabled = strategyGroupEnabled(value, group);
+              const tone =
+                group.kind === "selector"
+                  ? "selector"
+                  : group.policy.mode === "direct"
+                    ? "direct"
+                    : group.policy.mode === "reject"
+                      ? "reject"
+                      : "proxy";
+              const badgeText =
+                group.kind === "selector"
+                  ? t("localConfig.resources.groups.kinds.selector")
+                  : policyLabel(group, t);
+              const ruleSetNames = group.ruleSetReferences
+                .map((ref) => ruleSetsById.get(ref.ruleSetId))
+                .filter((item): item is NonNullable<typeof item> => Boolean(item))
+                .map((item) => resourceDisplayName(item));
+              const ruleSetPreview =
+                ruleSetNames.length > 0
+                  ? t("localConfig.editorResources.groupRuleSetsPreview", {
+                      names:
+                        ruleSetNames.length <= 3
+                          ? ruleSetNames.join("、")
+                          : `${ruleSetNames.slice(0, 3).join("、")} +${ruleSetNames.length - 3}`,
                     })
-                  }
-                  type="text"
-                />
-              </div>
-            ))}
+                  : t("localConfig.resources.groups.ruleSetCount", {
+                      count: group.ruleSetReferences.length,
+                    });
+              const dropPosition =
+                dragOverIndex === index &&
+                draggedIndex !== null &&
+                draggedIndex !== index
+                  ? draggedIndex > index
+                    ? " is-drop-before"
+                    : " is-drop-after"
+                  : "";
+              return (
+                <div
+                  className={`local-config-ordered-group-row${!enabled ? " is-disabled" : ""}${draggedIndex === index ? " is-dragging" : ""}${dropPosition}`}
+                  draggable={rulesEnabled}
+                  key={group.id}
+                  onDragEnd={() => {
+                    setDraggedIndex(null);
+                    setDragOverIndex(null);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (dragOverIndex !== index) setDragOverIndex(index);
+                  }}
+                  onDragStart={() => setDraggedIndex(index)}
+                  onDrop={() => {
+                    if (rulesEnabled && draggedIndex !== null) {
+                      moveGroup(draggedIndex, index);
+                    }
+                    setDraggedIndex(null);
+                    setDragOverIndex(null);
+                  }}
+                >
+                  <HolderOutlined className="strategy-drag-handle" />
+                  <span className="ordered-row-index">{index + 1}</span>
+                  <span className="local-config-ordered-group-icon">
+                    {presentation.emoji ? (
+                      <FlagText>{presentation.emoji}</FlagText>
+                    ) : group.kind === "selector" ? (
+                      <ShareAltOutlined />
+                    ) : (
+                      <FileTextOutlined />
+                    )}
+                  </span>
+                  <div className="local-config-ordered-group-copy">
+                    <div className="local-config-ordered-group-title">
+                      <strong>
+                        <FlagText>{presentation.displayName}</FlagText>
+                      </strong>
+                      {!missing ? (
+                        <span className={`resource-kind-badge tone-${tone}`}>
+                          {badgeText}
+                        </span>
+                      ) : null}
+                      {group.disabled ? (
+                        <span className="resource-card-warning">
+                          {t("offlineConfig.sharedDisabled")}
+                        </span>
+                      ) : null}
+                    </div>
+                    <small title={ruleSetNames.join("、")}>
+                      <FlagText>{ruleSetPreview}</FlagText>
+                      {" · "}
+                      {group.ruleOutput === "inline" ? "inline" : "RULE-SET"}
+                    </small>
+                  </div>
+                  <div className="local-config-ordered-group-actions">
+                    <Tooltip
+                      title={t("localConfig.editorResources.groupEnabled", {
+                        name: strategyGroupDisplayName(group),
+                      })}
+                    >
+                      <Switch
+                        aria-label={t("localConfig.editorResources.groupEnabled", {
+                          name: strategyGroupDisplayName(group),
+                        })}
+                        checked={!group.disabled && !disabledGroups.has(group.id)}
+                        disabled={!rulesEnabled || group.disabled}
+                        size="small"
+                        onChange={(nextEnabled) =>
+                          onChange({
+                            ...value,
+                            disabledStrategyGroupIds: nextEnabled
+                              ? value.disabledStrategyGroupIds.filter(
+                                  (id) => id !== group.id,
+                                )
+                              : [...value.disabledStrategyGroupIds, group.id],
+                          })
+                        }
+                      />
+                    </Tooltip>
+                    {!missing && onEditGroup ? (
+                      <Tooltip title={t("localConfig.editorResources.editGroup")}>
+                        <Button
+                          aria-label={t("localConfig.editorResources.editGroup")}
+                          icon={<EditOutlined />}
+                          onClick={() => onEditGroup(group.id)}
+                          size="small"
+                          type="text"
+                        />
+                      </Tooltip>
+                    ) : null}
+                    <Button
+                      aria-label={t("localConfig.editorResources.removeGroup")}
+                      danger
+                      disabled={!rulesEnabled}
+                      icon={<DeleteOutlined />}
+                      onClick={() =>
+                        onChange({
+                          ...value,
+                          strategyGroupIds: value.strategyGroupIds.filter(
+                            (id) => id !== group.id,
+                          ),
+                          disabledStrategyGroupIds:
+                            value.disabledStrategyGroupIds.filter(
+                              (id) => id !== group.id,
+                            ),
+                        })
+                      }
+                      size="small"
+                      type="text"
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <Empty
@@ -244,6 +293,63 @@ export function LocalConfigRulesEditor({
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           />
         )}
+      </section>
+
+      <section className="local-config-plan-step">
+        <div className="local-config-plan-step-title">
+          <span className="local-config-step-index">2</span>
+          <strong>{t("localConfig.editorResources.stepRouting")}</strong>
+        </div>
+        <div className="local-config-rule-plan-modes">
+          <label>
+            <div className="config-resource-field-label">
+              <span>{t("localConfig.editorResources.ruleStrategy")}</span>
+            </div>
+            <Select
+              {...flagSelectRenderers}
+              aria-label={t("localConfig.editorResources.ruleStrategy")}
+              disabled={!rulesEnabled}
+              onSelect={(ruleStrategy) => onChange({ ...value, ruleStrategy })}
+              options={[
+                {
+                  value: "prepend",
+                  label: t("localConfig.editorResources.rulesPrepend"),
+                },
+                {
+                  value: "append_before_terminal",
+                  label: t("localConfig.editorResources.rulesBeforeTerminal"),
+                },
+                {
+                  value: "replace",
+                  label: t("localConfig.editorResources.rulesRebuild"),
+                },
+              ]}
+              value={value.ruleStrategy}
+            />
+          </label>
+          <LocalMatchControl
+            resources={resources}
+            value={value}
+            onChange={onChange}
+          />
+        </div>
+        {rulesEnabled &&
+          value.ruleStrategy === "replace" &&
+          !selectedGroups.some(
+            ({ group }) =>
+              group.kind === "selector" && strategyGroupEnabled(value, group),
+          ) && (
+            <Alert
+              showIcon
+              type="warning"
+              title={t("localConfig.editorResources.rebuildSelectorRequired")}
+            />
+          )}
+        <DefaultProxySelector
+          resources={resources}
+          value={value}
+          onChange={onChange}
+        />
       </section>
     </div>
   );

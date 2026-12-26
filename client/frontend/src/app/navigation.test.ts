@@ -6,6 +6,7 @@ import {
   isLogPageAvailable,
   navigationItemForPath,
   navigationItems,
+  resolveReturnPath,
   visibleNavigationItems,
 } from "./navigation";
 
@@ -69,5 +70,25 @@ describe("primary navigation", () => {
     ).toBe(true);
     expect(isLocalConfigEditorPath("/config/settings")).toBe(false);
     expect(isLocalConfigEditorPath("/config/not-an-id/edit")).toBe(false);
+  });
+
+  it("distinguishes editable, readonly and empty settings pages and validates return paths", () => {
+    expect(
+      Object.fromEntries(navigationItems.map((item) => [item.id, item.settingsMode])),
+    ).toEqual({
+      home: "editable",
+      subscriptions: "editable",
+      config: "readonly",
+      connections: "none",
+      logs: "none",
+      tools: "none",
+    });
+    expect(resolveReturnPath({ returnTo: "/subscriptions" }, "/config")).toBe(
+      "/subscriptions",
+    );
+    expect(resolveReturnPath({ returnTo: "https://evil.example" }, "/config")).toBe(
+      "/config",
+    );
+    expect(resolveReturnPath(null, "/config")).toBe("/config");
   });
 });

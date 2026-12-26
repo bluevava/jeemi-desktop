@@ -14,6 +14,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"jeemi/internal/offline"
 )
 
 const maxBinaryBytes = 192 << 20
@@ -81,6 +83,10 @@ func (m *VersionManager) downloadAndInstall(ctx context.Context, asset releaseAs
 }
 
 func (m *VersionManager) installArchive(ctx context.Context, archivePath string, asset releaseAsset) error {
+	return m.installOfficial(ctx, archivePath, asset, nil, nil)
+}
+
+func (m *VersionManager) installOfficial(ctx context.Context, archivePath string, asset releaseAsset, raw io.Reader, pin *offline.Manifest) error {
 	versionDirectory := filepath.Join(m.coreDirectory, asset.Version)
 	if err := os.MkdirAll(versionDirectory, 0o700); err != nil {
 		return fmt.Errorf("create mihomo version directory: %w", err)
@@ -93,10 +99,12 @@ func (m *VersionManager) installArchive(ctx context.Context, archivePath string,
 	defer os.RemoveAll(stageDirectory)
 
 	executablePath := filepath.Join(stageDirectory, m.target.ExecutableName)
-	switch m.target.ArchiveExtension {
-	case ".zip":
+	switch {
+	case raw != nil:
+		err = writeExecutable(ctx, executablePath, raw)
+	case m.target.ArchiveExtension == ".zip":
 		err = extractZipExecutable(ctx, archivePath, executablePath)
-	case ".gz":
+	case m.target.ArchiveExtension == ".gz":
 		err = extractGzipExecutable(ctx, archivePath, executablePath)
 	default:
 		err = fmt.Errorf("unsupported mihomo archive format")
@@ -118,6 +126,11 @@ func (m *VersionManager) installArchive(ctx context.Context, archivePath string,
 	if err != nil {
 		return err
 	}
+	if pin != nil {
+		if err := verifyOfflineBinary(executablePath, m.target, pin, info.Size(), binaryDigest); err != nil {
+			return err
+		}
+	}
 	metadata := installationMetadata{
 		Version:       asset.Version,
 		Target:        m.target.ID,
@@ -138,6 +151,15 @@ func (m *VersionManager) installArchive(ctx context.Context, archivePath string,
 	}
 
 	targetDirectory := filepath.Join(versionDirectory, m.target.ID)
+	if pin != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(targetDirectory); !os.IsNotExist(err) {
+			return fmt.Errorf("offline installation must not replace a core")
+		}
+		return os.Rename(stageDirectory, targetDirectory)
+	}
 	if err := promoteDirectory(stageDirectory, targetDirectory, m.coreDirectory); err != nil {
 		return fmt.Errorf("install mihomo version: %w", err)
 	}

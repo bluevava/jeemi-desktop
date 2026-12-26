@@ -44,7 +44,7 @@ future-option: kept
 	}
 	assertValue(t, configuration, "/mode", "global")
 	assertValue(t, configuration, "/log-level", "silent")
-	assertValue(t, configuration, "/find-process-mode", "strict")
+	assertValue(t, configuration, "/find-process-mode", "always")
 	assertValue(t, configuration, "/ipv6", "true")
 	assertValue(t, configuration, "/allow-lan", "true")
 	assertValue(t, configuration, "/bind-address", "*")
@@ -93,6 +93,37 @@ func TestApplyOverridesSourceFindProcessMode(t *testing.T) {
 	}
 }
 
+func TestApplyDefaultDNSAppendsUniqueValuesInSourceOrder(t *testing.T) {
+	source := []byte(`dns:
+  nameserver:
+    - "223.5.5.5" # existing resolver
+    - &extra 9.9.9.9
+    - *extra
+    - 223.5.5.5
+  fake-ip-filter: ['+.lan', '+.existing.test']
+  fallback: [*extra]
+`)
+	p := runtimeconfig.DefaultPreferences()
+	result, err := Apply(source, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := document.Parse(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSequence(t, config, "/dns/nameserver", []string{
+		"223.5.5.5", "9.9.9.9", "https://dns.alidns.com/dns-query", "https://dns.google/dns-query", "114.114.114.114",
+	})
+	resolvers, _, _ := document.Find(document.Root(config), "/dns/nameserver")
+	if resolvers.Content[0].LineComment != "# existing resolver" {
+		t.Fatal("the first resolver lost its comment")
+	}
+	assertSequence(t, config, "/dns/fake-ip-filter", append([]string{"+.lan", "+.existing.test"}, p.DNSFakeIPFilter[1:]...))
+	assertValue(t, config, "/dns/fake-ip-range", "198.18.0.1/16")
+	assertValue(t, config, "/dns/fake-ip-range6", "fc00::/18")
+}
+
 func TestApplyMergesDNSCollectionsAndOnlyManagesHostsWhenEnabled(t *testing.T) {
 	source := []byte(`dns:
   use-hosts: false
@@ -139,7 +170,7 @@ rules:
 	assertValue(t, configuration, "/hosts/subscription.local", "192.168.1.10")
 	assertMissing(t, configuration, "/hosts/runtime.local")
 	assertSequence(t, configuration, "/dns/nameserver", []string{"https://doh.pub/dns-query", "223.5.5.5", "114.114.114.114"})
-	assertSequence(t, configuration, "/dns/fake-ip-filter", []string{"+.lan", "+.local"})
+	assertSequence(t, configuration, "/dns/fake-ip-filter", []string{"+.from-subscription.example", "+.lan", "+.local"})
 	assertSequence(t, configuration, "/dns/proxy-server-nameserver", []string{"1.1.1.1", "https://dns.alidns.com/dns-query"})
 	assertValue(t, configuration, "/dns/nameserver-policy/+.shared.example", "223.5.5.5")
 	assertValue(t, configuration, "/dns/nameserver-policy/+.subscription.example", "8.8.8.8")
@@ -149,6 +180,7 @@ rules:
 	assertValue(t, configuration, "/dns/proxy-server-nameserver-policy/+.node.runtime.example", "https://doh.pub/dns-query")
 
 	preferences.DNSUseHosts = true
+	preferences.DNSFakeIPFilterMerge = runtimeconfig.MergeModeOverride
 	withHosts, err := Apply(source, preferences)
 	if err != nil {
 		t.Fatal(err)
@@ -158,6 +190,7 @@ rules:
 		t.Fatal(err)
 	}
 	assertValue(t, configuration, "/dns/use-hosts", "true")
+	assertSequence(t, configuration, "/dns/fake-ip-filter", []string{"+.lan", "+.local"})
 	assertValue(t, configuration, "/hosts/subscription.local", "192.168.1.10")
 	assertValue(t, configuration, "/hosts/runtime.local", "192.168.1.20")
 }

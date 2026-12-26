@@ -49,6 +49,7 @@ interface SubscriptionShelfProps {
   onCopy: (subscription: SubscriptionSummary) => void;
   onBind: (subscription: SubscriptionSummary, kind: SubscriptionAssociationKind) => void;
   onUnbind: (subscription: SubscriptionSummary, kind: SubscriptionAssociationKind) => void;
+  onOpenResource?: (subscription: SubscriptionSummary, kind: SubscriptionAssociationKind) => void;
   onReorder: (ids: string[]) => void;
   onExpandedChange: (expanded: boolean) => void;
   onOpenRuleProviders: () => void;
@@ -77,6 +78,7 @@ export function SubscriptionShelf({
   onCopy,
   onBind,
   onUnbind,
+  onOpenResource,
   onReorder,
   onExpandedChange,
   onOpenRuleProviders,
@@ -340,6 +342,11 @@ export function SubscriptionShelf({
               menu={menuFor(subscription)}
               onCopy={() => onCopy(subscription)}
               onBind={(kind) => onBind(subscription, kind)}
+              onOpenResource={
+                onOpenResource
+                  ? (kind) => onOpenResource(subscription, kind)
+                  : undefined
+              }
               onUnbind={(kind) => onUnbind(subscription, kind)}
               onRefresh={() => onRefreshSelected(subscription)}
               onSelect={() => onSelect(subscription)}

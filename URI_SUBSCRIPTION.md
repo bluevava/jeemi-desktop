@@ -277,13 +277,25 @@ vmess://<Base64(JSON对象)>
 ssr://<Base64(server:port:protocol:cipher:obfs:Base64(password)/?参数)>
 ```
 
-- SS 密码中的冒号（含 SS2022 密码）作为完整密码保留，按 URI 组件编码。插件推荐用标准 `plugin` 和 JSON `plugin-opts`；其他客户端的分号打包插件串不在兼容范围内。
-- VMess JSON 兼容 `v/ps/add/port/id/aid/scy/net/type/tls/sni/fp/alpn/path/host`，`type` 只接受空值或 `none`；无法等价转换的私有字段会跳过该节点。
+- SS 密码中的冒号（含 SS2022 密码）作为完整密码保留，按 URI 组件编码。可以使用标准 `plugin` 和 JSON `plugin-opts`，也可以按 [SIP002](https://shadowsocks.org/doc/sip002.html) 把插件名和选项用分号连接，再对整个参数值进行 URL 编码。两种写法存在冲突时跳过该节点。
+- VMess JSON 兼容 `v/ps/add/port/id/aid/scy/net/type/tls/sni/fp/alpn/path/host`、`serviceName` 和 `allowInsecure`。支持布尔值或 `0/1` 表示 TLS 开关，`alpn` 支持字符串和字符串数组。`net=grpc` 时支持 `type=gun`，把 `path` 或 `serviceName` 写入 `grpc-opts.grpc-service-name`。TCP 的 `type=http` 按 HTTP 传输转换。其他传输的 `type` 只接受空值或 `none`。VMess、SSR 的 Base64 后可加 `#名称`，与内部名称冲突时跳过该节点。
 - SSR 兼容 Base64 查询值 `obfsparam/protoparam/remarks/group`，其中 `group` 是来源展示信息，不生成 mihomo 选择器。
 - 未定义的 `pinSHA256`、Snell 独立 `userkey` 等 URI 字段不猜测、不丢弃后强行导入。Snell v6 按 mihomo v1.19.34 支持并保留版本与 mode，不降级到 v5；原生 YAML/JSON 中的扩展字段则保持原文，最终协议过滤不因 `userkey` 或 `mode` 删除节点。
 - 部分 Surge 节点和可识别 DNS 继续兼容；Surge 的原选择器、路由、脚本、MITM、系统设置不迁移为同等语义。完整配置请使用 YAML。
 
+### SS 插件示例
+
+```text
+ss://YWVzLTEyOC1nY206Zml4dHVyZQ@node.example.invalid:443/?plugin=obfs-local%3Bobfs%3Dhttp%3Bobfs-host%3Dcdn.example.invalid#Demo
+```
+
+- `obfs-local`、`simple-obfs` 和 `obfs` 转为 mihomo 的 `obfs`。用 `obfs` 或 `mode` 指定 `http` 或 `tls`，用 `obfs-host` 或 `host` 指定主机名。
+- `v2ray-plugin` 支持 WebSocket 模式、`host`、以 `/` 开头的 `path` 和布尔选项 `tls`、`mux`、`skip-cert-verify`。省略布尔值表示开启。插件参数中需要保留的分号先写成 `\;` 再编码。
+- 只转换能对应到 [mihomo 插件配置](https://wiki.metacubex.one/config/proxies/ss/) 的打包选项。未知插件、未知选项或无法等价转换的模式只影响当前节点。
+
 ## 混合订阅、跳过规则与更新行为
+
+支持开头带 UTF-8 BOM 的列表，以及 LF、CRLF 和 CR 换行。整份 Base64 解码后也使用相同的规则。
 
 URI 列表按行解析。未知协议、未知节点顶层字段、错误端口/凭据/值/转义、冲突别名、不能等价转换的节点组合，会**跳过该节点并记录行号与原因**；其他有效节点继续转换。首行是坏节点、或整份列表使用 Base64 时也适用。
 

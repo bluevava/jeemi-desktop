@@ -1,4 +1,4 @@
-import { InputNumber, Select, Switch } from "antd";
+import { InputNumber, Select, Switch, Tooltip } from "antd";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -23,6 +23,7 @@ export function RuntimeBasicPreferences({
   updateDraft: (update: Partial<RuntimePreferences>) => void;
 }) {
   const { t } = useTranslation();
+  const tunInactive = draft.proxyMode !== "tun";
 
   return (
     <RuntimePreferenceSection
@@ -103,52 +104,62 @@ export function RuntimeBasicPreferences({
           />
         </RuntimePreferenceItem>
 
-        <RuntimePreferenceItem title={t("home.runtimePreferences.tunAutoRoute")}>
-          <Switch
-            aria-label={t("home.runtimePreferences.tunAutoRoute")}
-            checked={draft.tunAutoRoute}
-            checkedChildren={t("runtime.on")}
-            onChange={(tunAutoRoute) => updateDraft({ tunAutoRoute })}
-            unCheckedChildren={t("runtime.off")}
-          />
-        </RuntimePreferenceItem>
+        <Tooltip title={tunInactive ? t("home.runtimePreferences.tunOnlyHint") : undefined}>
+          <div className={tunInactive ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"}>
+            <RuntimePreferenceItem title={t("home.runtimePreferences.tunAutoRoute")}>
+              <Switch
+                aria-label={t("home.runtimePreferences.tunAutoRoute")}
+                checked={draft.tunAutoRoute}
+                checkedChildren={t("runtime.on")}
+                onChange={(tunAutoRoute) => updateDraft({ tunAutoRoute })}
+                unCheckedChildren={t("runtime.off")}
+              />
+            </RuntimePreferenceItem>
+          </div>
+        </Tooltip>
 
-        <RuntimePreferenceItem
-          title={t("home.runtimePreferences.tunAutoDetectInterface")}
-        >
-          <Switch
-            aria-label={t("home.runtimePreferences.tunAutoDetectInterface")}
-            checked={draft.tunAutoDetectInterface}
-            checkedChildren={t("runtime.on")}
-            onChange={(tunAutoDetectInterface) =>
-              updateDraft({ tunAutoDetectInterface })
-            }
-            unCheckedChildren={t("runtime.off")}
-          />
-        </RuntimePreferenceItem>
+        <Tooltip title={tunInactive ? t("home.runtimePreferences.tunOnlyHint") : undefined}>
+          <div className={tunInactive ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"}>
+            <RuntimePreferenceItem
+              title={t("home.runtimePreferences.tunAutoDetectInterface")}
+            >
+              <Switch
+                aria-label={t("home.runtimePreferences.tunAutoDetectInterface")}
+                checked={draft.tunAutoDetectInterface}
+                checkedChildren={t("runtime.on")}
+                onChange={(tunAutoDetectInterface) =>
+                  updateDraft({ tunAutoDetectInterface })
+                }
+                unCheckedChildren={t("runtime.off")}
+              />
+            </RuntimePreferenceItem>
+          </div>
+        </Tooltip>
       </div>
 
       <div className="runtime-preferences-grid runtime-baseline-resources">
-        <RuntimeYamlResourceEditor
-          enabled={draft.tunRouteExcludeAddressEnabled}
-          field="tun.route-exclude-address"
-          helpTopic="runtimeTunRouteExclude"
-          label={t("home.runtimePreferences.tunRouteExcludeAddress")}
-          mergeMode={draft.tunRouteExcludeAddressMerge}
-          onCommit={(result) =>
-            updateDraft({ tunRouteExcludeAddress: result.values })
-          }
-          onEnabledChange={(tunRouteExcludeAddressEnabled) =>
-            updateDraft({ tunRouteExcludeAddressEnabled })
-          }
-          onMergeModeChange={(tunRouteExcludeAddressMerge) =>
-            updateDraft({ tunRouteExcludeAddressMerge })
-          }
-          placeholder={t(
-            "home.runtimePreferences.tunRouteExcludeAddressPlaceholder",
-          )}
-          sourceText={formatYamlStringSequence(draft.tunRouteExcludeAddress)}
-        />
+        <div className={tunInactive ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"} title={tunInactive ? t("home.runtimePreferences.tunOnlyHint") : undefined}>
+          <RuntimeYamlResourceEditor
+            enabled={draft.tunRouteExcludeAddressEnabled}
+            field="tun.route-exclude-address"
+            helpTopic="runtimeTunRouteExclude"
+            label={t("home.runtimePreferences.tunRouteExcludeAddress")}
+            mergeMode={draft.tunRouteExcludeAddressMerge}
+            onCommit={(result) =>
+              updateDraft({ tunRouteExcludeAddress: result.values })
+            }
+            onEnabledChange={(tunRouteExcludeAddressEnabled) =>
+              updateDraft({ tunRouteExcludeAddressEnabled })
+            }
+            onMergeModeChange={(tunRouteExcludeAddressMerge) =>
+              updateDraft({ tunRouteExcludeAddressMerge })
+            }
+            placeholder={t(
+              "home.runtimePreferences.tunRouteExcludeAddressPlaceholder",
+            )}
+            sourceText={formatYamlStringSequence(draft.tunRouteExcludeAddress)}
+          />
+        </div>
         <div className="runtime-baseline-options">
           <RuntimePreferenceItem
             helpTopic="runtimeFindProcess"
@@ -160,7 +171,7 @@ export function RuntimeBasicPreferences({
                 updateDraft({ findProcessMode })
               }
               options={(["always", "strict", "off"] as const).map((value) => ({
-                label: value,
+                label: t(`home.runtimePreferences.findProcessModes.${value}`),
                 value,
               }))}
               value={draft.findProcessMode}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"jeemi/internal/core"
+	"jeemi/internal/offline"
 	"jeemi/internal/platform/macnetwork"
 	"jeemi/internal/platform/rulecache"
 )
@@ -30,19 +31,31 @@ type protectedCores struct {
 	ruleCache *rulecache.Session
 }
 
-func (c *protectedCores) Prepare(ctx context.Context, target macnetwork.Target) error {
+func (c *protectedCores) Prepare(ctx context.Context, uid uint32, target macnetwork.Target) error {
 	if err := target.Validate(); err != nil {
 		return err
 	}
 	if _, err := c.find(target); err == nil {
 		return nil
 	}
-	// Independently retrieve and verify the official release into root-owned
-	// storage. Never execute a GUI/user-writable import as root.
+	// Only the helper's own release pin can authorize a local stream. Other
+	// versions still require the independent official download.
+	pin, err := offline.Embedded()
+	if err != nil {
+		return macnetwork.Failure("core_unverified")
+	}
+	if pin != nil && target.Version == pin.CoreVersion {
+		if target.SHA256 != pin.MacBinary.SHA256 || target.Size != pin.MacBinary.Size ||
+			c.installOfflineAsUser(ctx, uid) != nil {
+			return macnetwork.Failure("core_unverified")
+		}
+		_, err = c.find(target)
+		return err
+	}
 	if _, err := c.manager.Download(ctx, target.Version); err != nil {
 		return macnetwork.Failure("core_unverified")
 	}
-	_, err := c.find(target)
+	_, err = c.find(target)
 	return err
 }
 func (c *protectedCores) Check(target macnetwork.Target) error { _, err := c.find(target); return err }

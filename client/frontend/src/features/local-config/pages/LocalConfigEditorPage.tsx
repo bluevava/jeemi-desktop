@@ -25,8 +25,9 @@ import {
   Tree,
 } from "antd";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
+import { resolveReturnPath } from "../../../app/navigation";
 import { useUnsavedChangesGuard } from "../../../app/navigationGuard/NavigationGuardContext";
 import { errorText } from "../../../lib/errorText";
 import { FeatureHelp } from "../../../components/help/FeatureHelp";
@@ -68,7 +69,9 @@ export function LocalConfigEditorPage() {
   const { t } = useTranslation();
   const { modal } = App.useApp();
   const navigate = useNavigate();
+  const location = useLocation();
   const { id } = useParams<{ id: string }>();
+  const returnTo = resolveReturnPath(location.state, "/config?section=configs");
   const [catalog, setCatalog] = useState<ConfigCatalog | null>(null);
   const [resources, setResources] = useState<LocalConfigResourceState | null>(
     null,
@@ -179,11 +182,24 @@ export function LocalConfigEditorPage() {
                 showLocked,
               )
             : [];
+        const enabledCount = category.fields.filter((field) =>
+          enabledPaths.has(field.path),
+        ).length;
         return {
           key: `category:${category.id}`,
           selectable: false,
           checkable: false,
-          title: categoryLabel,
+          title:
+            enabledCount > 0 ? (
+              <span className="config-tree-category-title">
+                <span>{categoryLabel}</span>
+                <span className="config-tree-category-count">
+                  {enabledCount}
+                </span>
+              </span>
+            ) : (
+              categoryLabel
+            ),
           children: [
             ...buildFieldTree(
               category.id,
@@ -250,10 +266,24 @@ export function LocalConfigEditorPage() {
   };
 
   const cancel = () => {
-    if (navigationGuard.canLeave()) {
-      navigationGuard.clear();
-      navigate("/config?section=configs");
-    }
+    void navigationGuard.canLeave().then((allowed) => {
+      if (allowed) {
+        navigationGuard.clear();
+        navigate(returnTo);
+      }
+    });
+  };
+
+  const navigateWithGuard = (to: string, passReturnTo = false) => {
+    void navigationGuard.canLeave().then((allowed) => {
+      if (allowed) {
+        navigationGuard.clear();
+        navigate(
+          to,
+          passReturnTo && id ? { state: { returnTo: location.pathname } } : undefined,
+        );
+      }
+    });
   };
 
   const showPreview = async () => {
@@ -284,7 +314,7 @@ export function LocalConfigEditorPage() {
       setDraft(savedDraft);
       setInitialSignature(draftSignature(savedDraft));
       navigationGuard.clear();
-      navigate("/config?section=configs");
+      navigate(returnTo);
     } catch (cause) {
       const message = errorText(cause, t("localConfig.errors.save"));
       setErrorKey("localConfig.errors.save");
@@ -329,6 +359,19 @@ export function LocalConfigEditorPage() {
     item.fields.some((field) => field.path === selectedPath),
   );
 
+  const ruleStrategyLabel =
+    draft.resourcePlan.ruleStrategy === "replace"
+      ? t("localConfig.editorResources.rulesRebuild")
+      : draft.resourcePlan.ruleStrategy === "append_before_terminal"
+        ? t("localConfig.editorResources.rulesBeforeTerminal")
+        : t("localConfig.editorResources.rulesPrepend");
+  const rulesSummary = draft.resourcePlan.rulesDisabled
+    ? t("localConfig.editorResources.collapseRulesSummaryDisabled")
+    : t("localConfig.editorResources.collapseRulesSummaryEnabled", {
+        groups: draft.resourcePlan.strategyGroupIds.length,
+        mode: ruleStrategyLabel,
+      });
+
   return (
     <div
       className="page-stack local-config-editor-page"
@@ -355,7 +398,7 @@ export function LocalConfigEditorPage() {
         >
           <div className="local-config-metadata-grid">
             <label>
-              <span>{t("localConfig.editor.name")}</span>
+              <span className="is-required">{t("localConfig.editor.name")}</span>
               <Input
                 maxLength={80}
                 onChange={(event) =>
@@ -402,6 +445,13 @@ export function LocalConfigEditorPage() {
                   </span>
                 </span>
               ),
+              extra: (
+                <span
+                  className={`collapse-section-summary${!draft.resourcePlan.rulesDisabled ? " is-active" : ""}`}
+                >
+                  {rulesSummary}
+                </span>
+              ),
               children: (
                 <LocalConfigRulesEditor
                   resources={resources}
@@ -409,12 +459,27 @@ export function LocalConfigEditorPage() {
                   onChange={(resourcePlan) =>
                     setDraft((current) => ({ ...current, resourcePlan }))
                   }
+                  onEditGroup={(groupId) =>
+                    navigateWithGuard(`/config/groups/${groupId}/edit`, true)
+                  }
+                  onCreateGroup={() =>
+                    navigateWithGuard("/config?section=groups")
+                  }
                 />
               ),
             },
             {
               key: "fields",
               label: t("localConfig.redesign.customFields"),
+              extra: (
+                <span
+                  className={`collapse-section-summary${draft.fields.length > 0 ? " is-active" : ""}`}
+                >
+                  {t("localConfig.editorResources.collapseFieldsSummary", {
+                    count: draft.fields.length,
+                  })}
+                </span>
+              ),
               children: (
                 <div className="local-config-workbench">
                   <Card
@@ -546,7 +611,6 @@ export function LocalConfigEditorPage() {
             disabled={busy}
             icon={<CloseOutlined />}
             onClick={cancel}
-            size="large"
           >
             {t("common.cancel")}
           </Button>
@@ -554,7 +618,6 @@ export function LocalConfigEditorPage() {
             disabled={busy}
             icon={<FileSearchOutlined />}
             onClick={() => void showPreview()}
-            size="large"
           >
             {t("localConfig.editor.preview")}
           </Button>
@@ -562,7 +625,6 @@ export function LocalConfigEditorPage() {
             icon={busy ? <CheckOutlined /> : <SaveOutlined />}
             loading={busy}
             onClick={() => void save()}
-            size="large"
             type="primary"
           >
             {t("localConfig.editor.save")}

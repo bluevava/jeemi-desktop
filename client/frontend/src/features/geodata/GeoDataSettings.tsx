@@ -523,7 +523,12 @@ export function GeoDataSettings({
                         {asset?.installed ? (
                           <>
                             <span>
-                              {formatBytes(asset.size, i18n.language)} · {t(`settings.home.geoData.sources.${asset.source === "official" ? "official" : asset.source === "import" ? "import" : asset.source === "existing" ? "existing" : "custom"}`)}
+                              {formatBytes(asset.size, i18n.language)} ·{" "}
+                              {asset.source === "bundle"
+                                ? t("settings.home.geoData.sources.bundle", {
+                                    provider: kind === "geosite" ? "V2Fly" : "DB-IP.com",
+                                  })
+                                : t(`settings.home.geoData.sources.${["official", "import", "existing"].includes(asset.source) ? asset.source : "custom"}`)}
                               {asset.validatedCoreVersion
                                 ? ` · mihomo ${asset.validatedCoreVersion}`
                                 : ""}

@@ -11,6 +11,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestBuiltInPresetsCreateBindAndPreserveEdits(t *testing.T) {
@@ -87,6 +89,29 @@ func TestBuiltInPresetsCreateBindAndPreserveEdits(t *testing.T) {
 	if err != nil || !strings.Contains(baseline.Contents, "MATCH,🚀 Jeemi") {
 		t.Fatal("general preset was not composed", err)
 	}
+	assertPresetRuntimeDefaults := func(contents string) {
+		t.Helper()
+		var config struct {
+			TCPConcurrent bool `yaml:"tcp-concurrent"`
+			UnifiedDelay  bool `yaml:"unified-delay"`
+			TUN           struct {
+				Enable      bool     `yaml:"enable"`
+				StrictRoute bool     `yaml:"strict-route"`
+				DNSHijack   []string `yaml:"dns-hijack"`
+			} `yaml:"tun"`
+		}
+		if err := yaml.Unmarshal([]byte(contents), &config); err != nil {
+			t.Fatal(err)
+		}
+		if !config.TCPConcurrent || !config.UnifiedDelay || !config.TUN.StrictRoute ||
+			!reflect.DeepEqual(config.TUN.DNSHijack, []string{"any:53", "tcp://any:53"}) {
+			t.Fatalf("preset defaults did not survive composition and runtime injection: %+v", config)
+		}
+		if config.TUN.Enable {
+			t.Fatal("preset changed the home proxy mode")
+		}
+	}
+	assertPresetRuntimeDefaults(baseline.Contents)
 	s.runtime.Platform.OS = "unsupported"
 	if _, err = s.SetSubscriptionLocalConfig(id, process.ID); err == nil {
 		t.Fatal("unsupported platform changed binding")
@@ -108,6 +133,7 @@ func TestBuiltInPresetsCreateBindAndPreserveEdits(t *testing.T) {
 	if err != nil || !strings.Contains(view.Contents, "PROCESS-NAME,firefox,DIRECT") {
 		t.Fatal("process rule missing", err)
 	}
+	assertPresetRuntimeDefaults(view.Contents)
 	packageBytes, _, err := s.ExportLocalPackage(configtransfer.ConfigKind, process.ID)
 	if err != nil {
 		t.Fatal(err)

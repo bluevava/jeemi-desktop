@@ -224,6 +224,20 @@ func (m *Manager) downloadOne(ctx context.Context, kind Kind, preferences Prefer
 }
 
 func (m *Manager) Import(ctx context.Context, kind Kind, sourcePath, executablePath, coreVersion string, preferences Preferences) (State, error) {
+	return m.importFile(ctx, kind, sourcePath, executablePath, coreVersion, preferences, "")
+}
+
+// ImportBundled validates the staged bytes against the build-time record.
+// This is a package checksum, not a checksum from the user's selected provider.
+func (m *Manager) ImportBundled(ctx context.Context, kind Kind, sourcePath, executablePath, coreVersion, expected string) error {
+	if !sha256Pattern.MatchString(expected) {
+		return errors.New("invalid bundled GEO digest")
+	}
+	_, err := m.importFile(ctx, kind, sourcePath, executablePath, coreVersion, DefaultPreferences(), expected)
+	return err
+}
+
+func (m *Manager) importFile(ctx context.Context, kind Kind, sourcePath, executablePath, coreVersion string, preferences Preferences, expected string) (State, error) {
 	preferences = Normalize(preferences)
 	if err := ValidatePreferences(preferences); err != nil {
 		return State{}, err
@@ -257,16 +271,23 @@ func (m *Manager) Import(ctx context.Context, kind Kind, sourcePath, executableP
 	if err != nil {
 		return State{}, err
 	}
-	if err := m.validator.Validate(ctx, executablePath, kind, stagedPath); err != nil {
-		return State{}, fmt.Errorf("validate imported GEO data with mihomo %s: %w", coreVersion, err)
-	}
 	sha, err := fileSHA256(stagedPath)
 	if err != nil {
 		return State{}, err
 	}
+	source := "import"
+	if expected != "" {
+		if sha != expected {
+			return State{}, errors.New("bundled GEO digest mismatch")
+		}
+		source = "bundle"
+	}
+	if err := m.validator.Validate(ctx, executablePath, kind, stagedPath); err != nil {
+		return State{}, fmt.Errorf("validate imported GEO data with mihomo %s: %w", coreVersion, err)
+	}
 	revision := Revision{
 		Kind: kind, SHA256: sha, Size: stagedInfo.Size(), InstalledAt: m.now().UTC().Format(time.RFC3339Nano),
-		Source: "import", SourceName: filepath.Base(clean), ValidatedCoreVersion: coreVersion,
+		Source: source, SourceName: filepath.Base(clean), ValidatedCoreVersion: coreVersion,
 	}
 	if err := m.installRevision(stagedPath, revision); err != nil {
 		return State{}, err

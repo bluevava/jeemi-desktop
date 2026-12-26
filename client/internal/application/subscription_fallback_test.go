@@ -39,6 +39,13 @@ func fallbackService(t *testing.T) (*Service, *fallbackFetcher, subscription.Sta
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Stopping a fixture must never issue a restore to the installed helper.
+	s.runtimeManager, err = mihomoruntime.NewManager(mihomoruntime.Options{
+		DataDirectory: dataDirectory, SystemProxy: fallbackTestSystemProxy{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	useDomainOnlyFakeIPFilter(t, s)
 	f := &fallbackFetcher{contents: fallbackFixture}
 	s.subscriptions, err = subscription.NewManager(subscription.ManagerOptions{DataDirectory: dataDirectory, Fetcher: f})

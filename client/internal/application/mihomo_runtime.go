@@ -41,6 +41,12 @@ func (s *Service) RestartProxy() (RuntimeStatus, error) {
 	return s.runAuthorizedProxy(reconcileTriggerManualRestart, reconcileRestart)
 }
 
+func (s *Service) CheckWindowsNetwork(generationID string, repair bool) error {
+	ctx, cancel := s.operationContext(12 * time.Second)
+	defer cancel()
+	return s.runtimeManager.CheckWindowsNetwork(ctx, generationID, repair)
+}
+
 func (s *Service) SelectRuntimeProxy(group, proxy string) error {
 	ctx, cancel := s.operationContext(8 * time.Second)
 	defer cancel()

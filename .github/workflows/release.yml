@@ -35,8 +35,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node client/tools/release-workflow.mjs check
 
-  build:
+  offline:
     needs: prepare
+    if: needs.prepare.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: client/.node-version
+      - name: 固定并校验六份官方核心与一份可再分发 GEO 快照
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node client/tools/offline-snapshot.mjs "$RUNNER_TEMP/jeemi-offline"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: offline-snapshot
+          path: ${{ runner.temp }}/jeemi-offline/
+          if-no-files-found: error
+          retention-days: 2
+          overwrite: true
+
+  build:
+    needs: [prepare, offline]
     if: needs.prepare.outputs.ready == 'true'
     strategy:
       fail-fast: false
@@ -100,13 +125,17 @@ jobs:
             go -C client test ./...
             go -C client vet ./...
           fi
-      - name: 构建并归档
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: offline-snapshot
+          path: ${{ runner.temp }}/jeemi-offline
+      - name: 构建并归档完整包和精简包
         env:
           TARGET_PLATFORM: ${{ matrix.platform }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: |
-          node client/tools/build.mjs --platform "$TARGET_PLATFORM" --arch "$TARGET_ARCH"
-          node client/tools/release.mjs pack "$TARGET_PLATFORM" "$TARGET_ARCH"
+          node client/tools/build.mjs --platform "$TARGET_PLATFORM" --arch "$TARGET_ARCH" --snapshot "$RUNNER_TEMP/jeemi-offline"
+          node client/tools/release.mjs pack "$TARGET_PLATFORM" "$TARGET_ARCH" "$RUNNER_TEMP/jeemi-offline"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: release-${{ matrix.platform }}-${{ matrix.arch }}

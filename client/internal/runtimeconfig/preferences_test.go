@@ -18,15 +18,15 @@ func TestDefaultPreferencesAreValid(t *testing.T) {
 		preferences.AllowLAN ||
 		preferences.TUNStack != TUNStackSystem ||
 		preferences.LogLevel != LogLevelSilent ||
-		preferences.FindProcessMode != FindProcessModeStrict ||
+		preferences.FindProcessMode != FindProcessModeAlways ||
 		!preferences.IPv6 ||
 		!preferences.DNSEnabled ||
 		preferences.DNSListen != DefaultDNSListen ||
 		preferences.DNSIPv6 ||
 		preferences.DNSUseHosts ||
 		preferences.DNSEnhancedMode != DNSEnhancedModeFakeIP ||
-		preferences.DNSFakeIPRange != DefaultFakeIPRange ||
-		preferences.DNSFakeIPRange6 != DefaultFakeIPRange6 ||
+		preferences.DNSFakeIPRange != "198.18.0.1/16" ||
+		preferences.DNSFakeIPRange6 != "fc00::/18" ||
 		!preferences.TUNAutoRoute ||
 		!preferences.TUNAutoDetectInterface ||
 		preferences.TUNRouteExcludeAddress == nil ||
@@ -39,9 +39,21 @@ func TestDefaultPreferencesAreValid(t *testing.T) {
 		preferences.DNSNameserverPolicyEnabled ||
 		preferences.DNSProxyServerNameserverPolicyEnabled ||
 		preferences.DNSNameserverMerge != MergeModeAppend ||
-		preferences.DNSFakeIPFilterMerge != MergeModeOverride ||
+		preferences.DNSFakeIPFilterMerge != MergeModeAppend ||
+		preferences.DNSProxyServerNameserverMerge != MergeModeAppend ||
+		preferences.DNSNameserverPolicyMerge != MergeModeAppend ||
+		preferences.DNSProxyServerNameserverPolicyMerge != MergeModeAppend ||
+		preferences.HostsMerge != MergeModeAppend ||
 		!reflect.DeepEqual(preferences.LANBypassRules, DefaultLANBypassRules()) {
 		t.Fatalf("unexpected defaults: %+v", preferences)
+	}
+	want := []string{"https://dns.alidns.com/dns-query", "https://dns.google/dns-query", "223.5.5.5", "114.114.114.114"}
+	if !reflect.DeepEqual(preferences.DNSNameservers, want) {
+		t.Fatalf("nameservers = %v, want %v", preferences.DNSNameservers, want)
+	}
+	preferences.DNSNameservers[0] = "192.0.2.1"
+	if !reflect.DeepEqual(DefaultPreferences().DNSNameservers, want) {
+		t.Fatal("editing one nameserver list changed future defaults")
 	}
 }
 
@@ -107,7 +119,7 @@ func TestValidateRejectsEachInvalidRuntimePreference(t *testing.T) {
 
 func TestNormalizeRecoversMissingAndInvalidStoredValues(t *testing.T) {
 	normalized := Normalize(Preferences{OutboundMode: "unknown", ListenPort: 70000, AllowLAN: true})
-	defaults := DefaultPreferences()
+	defaults := StoredDefaultsV1()
 	if normalized.OutboundMode != defaults.OutboundMode ||
 		normalized.ProxyMode != defaults.ProxyMode ||
 		normalized.ListenerType != defaults.ListenerType ||
@@ -139,8 +151,9 @@ func TestPreferencesJSONDefaultsOmittedFieldsWithoutOverwritingExplicitFalse(t *
 	if preferences.LogLevel != LogLevelSilent || preferences.FindProcessMode != FindProcessModeStrict || !preferences.DNSEnabled || preferences.DNSListen != DefaultDNSListen {
 		t.Fatalf("missing fields did not receive defaults: %+v", preferences)
 	}
-	if !reflect.DeepEqual(preferences.DNSNameservers, defaultDNSNameservers) {
-		t.Fatalf("missing DNS nameservers = %#v", preferences.DNSNameservers)
+	if !reflect.DeepEqual(preferences.DNSNameservers, []string{"114.114.114.114", "223.5.5.5"}) ||
+		preferences.DNSFakeIPRange6 != "fdfe:dcba:9876::1/64" || preferences.DNSFakeIPFilterMerge != MergeModeOverride {
+		t.Fatalf("omitted v1 DNS fields changed meaning: %+v", preferences)
 	}
 	if !preferences.DNSNameserverEnabled || !preferences.DNSFakeIPFilterEnabled ||
 		preferences.DNSProxyServerNameserverEnabled || preferences.DNSNameserverPolicyEnabled ||

@@ -37,6 +37,7 @@ interface SubscriptionCardProps {
   onCopy: () => void;
   onBind: (kind: SubscriptionAssociationKind) => void;
   onUnbind: (kind: SubscriptionAssociationKind) => void;
+  onOpenResource?: (kind: SubscriptionAssociationKind) => void;
   onRefresh: () => void;
   onSelect: () => void;
   selected: boolean;
@@ -57,6 +58,7 @@ export function SubscriptionCard({
   onCopy,
   onBind,
   onUnbind,
+  onOpenResource,
   onRefresh,
   onSelect,
   selected,
@@ -208,6 +210,7 @@ export function SubscriptionCard({
         localConfigName={localConfigName}
         localScriptName={localScriptName}
         onBind={onBind}
+        onOpenResource={onOpenResource}
         onUnbind={onUnbind}
         pending={pendingAssociation}
         subscription={subscription}
@@ -215,7 +218,7 @@ export function SubscriptionCard({
 
       <div className="subscription-card-footer">
         {sortHandle}
-        <Tag bordered={false}>
+        <Tag variant="filled">
           {t("subscription.card.ruleProviders", {
             count: subscription.composition.ruleProviderCount,
           })}

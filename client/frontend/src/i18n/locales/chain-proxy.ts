@@ -4,7 +4,7 @@ export const zhChainProxy = {
   selectorFilter: "目标选择器筛选", nodeFilter: "中继节点筛选", landingFilter: "落地节点筛选",
   matchDefault: "留空：仅最终 MATCH 对应的选择器", allNodes: "留空：全部符合条件的节点",
   addNodes: "添加节点", addSource: "添加订阅", editSource: "编辑订阅", editNode: "编辑节点",
-  text: "URI / YAML 节点", textPlaceholder: "一行一个 URI，或粘贴 YAML 节点对象、节点数组、proxies 列表",
+  text: "URI / YAML 节点", textPlaceholder: "每行一个 URI，或粘贴 YAML 节点。以「- name:」开头的列表可直接粘贴。",
   url: "订阅 URL", refresh: "刷新本组", refreshAll: "刷新全部订阅组", refreshFailed: "部分来源未更新，已保留原有节点",
   cancelRefresh: "取消刷新", empty: "先新增手动组或订阅组，再添加落地节点。", emptyGroup: "本组尚无落地节点",
   nodeCount: "{{count}} 个节点", sources: "订阅来源", sourceLabel: "来源 {{index}} · {{label}}", updatedAt: "更新于 {{time}}", neverUpdated: "尚未更新",
@@ -46,7 +46,7 @@ export const enChainProxy = {
   selectorFilter: "Target selector filter", nodeFilter: "Intermediary filter", landingFilter: "Landing node filter",
   matchDefault: "Empty: only the final MATCH selector", allNodes: "Empty: all eligible nodes",
   addNodes: "Add nodes", addSource: "Add subscription", editSource: "Edit subscription", editNode: "Edit node",
-  text: "URI / YAML nodes", textPlaceholder: "One URI per line, or a YAML proxy object, list of objects, or proxies list",
+  text: "URI / YAML nodes", textPlaceholder: "Enter one URI per line or paste YAML nodes. Lists starting with “- name:” work as is.",
   url: "Subscription URL", refresh: "Refresh group", refreshAll: "Refresh all subscription groups", refreshFailed: "Some sources were not updated; their previous nodes were retained",
   cancelRefresh: "Cancel refresh", empty: "Create a manual or subscription group, then add landing nodes.", emptyGroup: "No landing nodes in this group",
   nodeCount: "Nodes: {{count}}", sources: "Subscription sources", sourceLabel: "Source {{index}} · {{label}}", updatedAt: "Updated {{time}}", neverUpdated: "Not updated yet",
@@ -105,14 +105,14 @@ export const enChainProxyFilterHelp = {
   example: "hk | jp & gm & !ev equals hk & gm & !ev | jp: names contain hk or jp, also contain gm, and do not contain ev.",
 };
 export const zhChainProxyImportHelp = {
-  title: "导入落地节点", purpose: "手动组接受多个 URI 或标准 YAML 节点对象；订阅组从 URL 按订阅格式解析并筛选落地节点。保留节点协议参数和自定义节点 DNS。",
-  scenarios: "粘贴自建落地 URI，或从 mihomo YAML 订阅复制节点；批量维护来源时使用订阅组并手动刷新。",
-  cautions: "优先使用 mihomo YAML。多个 YAML 节点使用数组或 proxies 列表，不混用 URI 与 YAML。URI 支持范围与订阅解析器一致，跳过的协议会显示诊断。输入中的 dialer-proxy 由分组规则替换；订阅原有规则、选择器和全局配置不导入。URL 仅手动添加、修改或刷新时拉取，失败保留原节点。",
-  example: "- {name: 落地 B, type: socks5, server: 192.0.2.10, port: 1080, username: demo, password: demo}",
+  title: "导入落地节点", purpose: "手动组可导入多条 URI、单个 YAML 节点或节点列表。订阅组从 URL 获取并筛选落地节点。两种方式都保留节点协议参数和自定义节点 DNS。",
+  scenarios: "从 mihomo 配置中选中一个或多个完整节点，从「- name:」开始粘贴即可。可以保留原缩进，也可以连同「proxies:」一起复制。",
+  cautions: "请保留节点内部的相对缩进，将 URI 和 YAML 分开导入。URI 支持范围与订阅解析器一致，跳过的协议会显示诊断。分组规则会替换 dialer-proxy。来源中的规则、选择器和全局配置不会导入。URL 仅在手动添加、修改或刷新时拉取，失败保留原节点。",
+  example: "- name: 落地 B\n  type: anytls\n  server: tls.example.invalid\n  port: 8443\n  password: demo",
 };
 export const enChainProxyImportHelp = {
-  title: "Import landing nodes", purpose: "Manual groups accept multiple URIs or standard YAML proxy objects. Subscription groups parse URLs using the subscription parser and filter landing nodes. Protocol options and custom node DNS are retained.",
-  scenarios: "Paste a self-hosted exit URI or copy proxy objects from a mihomo YAML subscription. Use subscription groups and manual refresh for managed sources.",
-  cautions: "Prefer mihomo YAML. Use a YAML array or proxies list for multiple objects; do not mix URI and YAML. URI support matches the subscription parser, with diagnostics for skipped protocols. Group rules replace supplied dialer-proxy values. Source routing, selectors, and global settings are not imported. URLs are fetched only on explicit add, edit, or refresh; failures retain previous nodes.",
-  example: "- {name: Landing B, type: socks5, server: 192.0.2.10, port: 1080, username: demo, password: demo}",
+  title: "Import landing nodes", purpose: "Manual groups accept multiple URIs, a single YAML node or a list of nodes. Subscription groups fetch and filter nodes from a URL. Both retain protocol options and custom node DNS.",
+  scenarios: "Copy one or more complete nodes from a mihomo configuration, starting at “- name:”. You can keep the original indentation and optionally include the “proxies:” line.",
+  cautions: "Keep the relative indentation within each node and import URIs separately from YAML. URI support matches the subscription parser, with diagnostics for skipped protocols. Group rules replace supplied dialer-proxy values. Source routing, selectors and global settings are excluded. URLs are fetched only on explicit add, edit or refresh. Failed requests keep the previous nodes.",
+  example: "- name: Landing B\n  type: anytls\n  server: tls.example.invalid\n  port: 8443\n  password: demo",
 };

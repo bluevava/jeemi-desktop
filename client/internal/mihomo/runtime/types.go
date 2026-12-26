@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"jeemi/internal/config/dnstool"
+	"jeemi/internal/platform/systemproxy"
 	"jeemi/internal/runtimeconfig"
 )
 
@@ -32,23 +33,24 @@ type ControllerSession struct {
 }
 
 type Status struct {
-	State             State              `json:"state"`
-	DesiredRunning    bool               `json:"desiredRunning"`
-	CoreVersion       string             `json:"coreVersion"`
-	PID               int                `json:"pid"`
-	GenerationID      string             `json:"generationId"`
-	SubscriptionID    string             `json:"subscriptionId"`
-	Source            Source             `json:"source"`
-	ControllerReady   bool               `json:"controllerReady"`
-	ControllerSession *ControllerSession `json:"controllerSession"`
-	OutboundMode      string             `json:"outboundMode"`
-	ProxyMode         string             `json:"proxyMode"`
-	SystemProxy       bool               `json:"systemProxy"`
-	TUNEnabled        bool               `json:"tunEnabled"`
-	TUNDevice         string             `json:"tunDevice"`
-	StartedAt         string             `json:"startedAt"`
-	RestartAttempt    int                `json:"restartAttempt"`
-	LastError         *Failure           `json:"lastError"`
+	State             State                      `json:"state"`
+	DesiredRunning    bool                       `json:"desiredRunning"`
+	CoreVersion       string                     `json:"coreVersion"`
+	PID               int                        `json:"pid"`
+	GenerationID      string                     `json:"generationId"`
+	SubscriptionID    string                     `json:"subscriptionId"`
+	Source            Source                     `json:"source"`
+	ControllerReady   bool                       `json:"controllerReady"`
+	ControllerSession *ControllerSession         `json:"controllerSession"`
+	OutboundMode      string                     `json:"outboundMode"`
+	ProxyMode         string                     `json:"proxyMode"`
+	SystemProxy       bool                       `json:"systemProxy"`
+	TUNEnabled        bool                       `json:"tunEnabled"`
+	TUNDevice         string                     `json:"tunDevice"`
+	StartedAt         string                     `json:"startedAt"`
+	RestartAttempt    int                        `json:"restartAttempt"`
+	LastError         *Failure                   `json:"lastError"`
+	Network           *systemproxy.NetworkReport `json:"network,omitempty"`
 }
 
 type Source struct {

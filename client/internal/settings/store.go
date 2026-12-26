@@ -207,7 +207,9 @@ func (s *Store) SetGeoDataPreferences(preferences geodata.Preferences) (Document
 func (s *Store) loadUnlocked() (Document, error) {
 	contents, err := os.ReadFile(s.path)
 	if errors.Is(err, os.ErrNotExist) {
-		var document Document
+		// Only new settings use the current Home defaults. Existing v1
+		// documents retain their original meaning for omitted fields.
+		document := Document{Runtime: runtimeconfig.DefaultPreferences()}
 		normalizeDocument(&document)
 		return document, nil
 	}

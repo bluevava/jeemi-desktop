@@ -5,15 +5,23 @@ import (
 	"encoding/json"
 )
 
-// 与浏览器开发预览共用一份默认列表；只用于新配置或缺失字段，不能覆盖已保存的值。
+// 与浏览器开发预览共用的列表。已保存的配置仍按其结构版本解释缺省字段。
 //
 //go:embed fake_ip_filter.json
 var defaultDNSFakeIPFilterJSON []byte
 
-var defaultDNSFakeIPFilter = func() []string {
+//go:embed nameservers.json
+var defaultDNSNameserversJSON []byte
+
+var (
+	defaultDNSFakeIPFilter = mustDNSList("fake-ip-filter", defaultDNSFakeIPFilterJSON)
+	defaultDNSNameservers  = mustDNSList("nameserver", defaultDNSNameserversJSON)
+)
+
+func mustDNSList(name string, data []byte) []string {
 	var values []string
-	if err := json.Unmarshal(defaultDNSFakeIPFilterJSON, &values); err != nil {
-		panic("invalid built-in fake-ip-filter: " + err.Error())
+	if err := json.Unmarshal(data, &values); err != nil {
+		panic("invalid built-in " + name + ": " + err.Error())
 	}
 	return values
-}()
+}

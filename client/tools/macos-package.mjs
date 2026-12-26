@@ -46,20 +46,15 @@ export function packageMac(app, helper, version, execute = run) {
     "Add :JeemiLocalNetworkTesting bool true",
     info,
   ]);
-  for (const [path, identifier] of [
-    [bundledHelper, service],
-    [app, "com.jeemi.desktop"],
-  ]) {
-    execute("/usr/bin/codesign", [
-      "--force",
-      "--sign",
-      "-",
-      "--identifier",
-      identifier,
-      path,
-    ]);
-  }
-  execute("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
+  execute("/usr/bin/codesign", [
+    "--force",
+    "--sign",
+    "-",
+    "--identifier",
+    service,
+    bundledHelper,
+  ]);
+  signMacApp(app, execute);
   return {
     service,
     minimumOS: "13.0",
@@ -67,4 +62,16 @@ export function packageMac(app, helper, version, execute = run) {
     authorization: "local-test-pinned",
     notarized: false,
   };
+}
+
+export function signMacApp(app, execute = run) {
+  execute("/usr/bin/codesign", [
+    "--force",
+    "--sign",
+    "-",
+    "--identifier",
+    "com.jeemi.desktop",
+    app,
+  ]);
+  execute("/usr/bin/codesign", ["--verify", "--deep", "--strict", app]);
 }

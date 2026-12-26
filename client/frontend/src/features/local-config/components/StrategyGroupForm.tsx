@@ -1,5 +1,8 @@
 import { EmojiPickerField } from "../../../components/common/EmojiPicker";
+import { FlagText } from "../../../components/common/FlagText";
+import { resourceConfigurations } from "../resourceLibrary";
 import { resourcePresentation } from "../resourcePresentation";
+import { LinkOutlined } from "@ant-design/icons";
 import {
   AutoComplete,
   Card,
@@ -8,7 +11,6 @@ import {
   Segmented,
   Select,
   Switch,
-  Tag,
 } from "antd";
 import { useTranslation } from "react-i18next";
 import type {
@@ -45,12 +47,27 @@ export function StrategyGroupForm({
   draft,
   setDraft,
   state,
+  onEditRuleSet,
+  onCreateRuleSet,
 }: {
   draft: StrategyGroupResource;
   setDraft: (value: StrategyGroupResource) => void;
   state: LocalConfigResourceState;
+  onEditRuleSet?: (id: string) => void;
+  onCreateRuleSet?: () => void;
 }) {
   const { t } = useTranslation();
+  const configs = draft.id
+    ? resourceConfigurations(state, "groups", draft.id)
+    : [];
+  const tone =
+    draft.kind === "selector"
+      ? "selector"
+      : draft.policy.mode === "direct"
+        ? "direct"
+        : draft.policy.mode === "reject"
+          ? "reject"
+          : "proxy";
   return (
     <div className="page-stack config-resource-form">
       <Card
@@ -58,9 +75,32 @@ export function StrategyGroupForm({
         variant="borderless"
         title={
           <span className="feature-title-with-help">
-            {t("localConfig.redesign.groupInfo")}{" "}
-            <Tag>{t(`localConfig.resources.groups.kinds.${draft.kind}`)}</Tag>
+            {t("localConfig.redesign.groupInfo")}
+            <span className={`resource-kind-badge tone-${tone}`}>
+              {t(`localConfig.resources.groups.kinds.${draft.kind}`)}
+            </span>
           </span>
+        }
+        extra={
+          draft.id ? (
+            <span
+              className={`resource-card-relation${configs.length ? " is-linked" : ""}`}
+            >
+              {configs.length ? <LinkOutlined /> : null}
+              <span>
+                <FlagText>
+                  {configs.length === 0
+                    ? t("resourceLibrary.unlinkedConfig")
+                    : configs.length === 1
+                      ? t("resourceLibrary.usedBy", { name: configs[0].name })
+                      : t("resourceLibrary.usedByMore", {
+                          name: configs[0].name,
+                          more: configs.length - 1,
+                        })}
+                </FlagText>
+              </span>
+            </span>
+          ) : null
         }
       >
         <div className="config-resource-form-row strategy-group-info-row">
@@ -75,7 +115,7 @@ export function StrategyGroupForm({
             }
           />
           <label>
-            <span>{t("localConfig.resources.name")}</span>
+            <span className="is-required">{t("localConfig.resources.name")}</span>
             <Input
               maxLength={80}
               value={draft.name}
@@ -168,6 +208,8 @@ export function StrategyGroupForm({
             draft={draft}
             onChange={setDraft}
             state={state}
+            onEditRuleSet={onEditRuleSet}
+            onCreateRuleSet={onCreateRuleSet}
           />
         </div>
       </Card>
@@ -203,7 +245,7 @@ export function StrategyGroupForm({
                     }
                     options={groupTypeOptions.map((value) => ({
                       value,
-                      label: value,
+                      label: t(`localConfig.resources.groups.types.${value}`),
                     }))}
                     value={draft.type || "select"}
                   />
@@ -230,6 +272,9 @@ export function StrategyGroupForm({
                         checked={draft.lazy}
                         onChange={(lazy) => setDraft({ ...draft, lazy })}
                       />
+                      <span>
+                        {t(draft.lazy ? "offlineConfig.enabled" : "offlineConfig.disabled")}
+                      </span>
                     </div>
                   </div>
                 ) : null}
@@ -302,7 +347,12 @@ export function StrategyGroupForm({
                         "round-robin",
                         "consistent-hashing",
                         "sticky-sessions",
-                      ].map((value) => ({ value, label: value }))}
+                      ].map((value) => ({
+                        value,
+                        label: t(
+                          `localConfig.resources.groups.strategies.${value}`,
+                        ),
+                      }))}
                       value={draft.strategy || "consistent-hashing"}
                     />
                   </label>

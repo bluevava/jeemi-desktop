@@ -14,6 +14,12 @@ func (s *Service) DefaultLANBypassRules() []string {
 	return runtimeconfig.DefaultLANBypassRules()
 }
 
+// RestoreRuntimeDefaults is an explicit Home action. Existing v1 settings
+// retain their original defaults until the user confirms this reset.
+func (s *Service) RestoreRuntimeDefaults() (runtimeconfig.Preferences, error) {
+	return s.SaveRuntimePreferences(runtimeconfig.DefaultPreferences())
+}
+
 func (s *Service) ValidateRuntimeYAMLFragment(input runtimeconfig.YAMLFragmentInput) runtimeconfig.YAMLFragmentValidation {
 	return runtimeconfig.ValidateYAMLFragment(input)
 }

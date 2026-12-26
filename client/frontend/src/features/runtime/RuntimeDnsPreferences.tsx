@@ -53,6 +53,7 @@ export function RuntimeDnsPreferences({
   updateDraft: (update: Partial<RuntimePreferences>) => void;
 }) {
   const { t } = useTranslation();
+  const dnsInactive = !draft.dnsEnabled;
 
   return (
     <>
@@ -62,77 +63,87 @@ export function RuntimeDnsPreferences({
       >
         <div className="runtime-preferences-grid">
           <RuntimePreferenceItem title={t("home.runtimePreferences.dnsEnabled")}>
-          <Switch
-            aria-label={t("home.runtimePreferences.dnsEnabled")}
-            checked={draft.dnsEnabled}
+            <Switch
+              aria-label={t("home.runtimePreferences.dnsEnabled")}
+              checked={draft.dnsEnabled}
               checkedChildren={t("runtime.on")}
               onChange={(dnsEnabled) => updateDraft({ dnsEnabled })}
               unCheckedChildren={t("runtime.off")}
             />
           </RuntimePreferenceItem>
 
-          <RuntimePreferenceItem title={t("home.runtimePreferences.dnsIpv6")}>
-          <Switch
-            aria-label={t("home.runtimePreferences.dnsIpv6")}
-            checked={draft.dnsIpv6}
-              checkedChildren={t("runtime.on")}
-              onChange={(dnsIpv6) => updateDraft({ dnsIpv6 })}
-              unCheckedChildren={t("runtime.off")}
-            />
-          </RuntimePreferenceItem>
+          <div className={dnsInactive ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"} title={dnsInactive ? t("home.runtimePreferences.dnsDisabledHint") : undefined}>
+            <RuntimePreferenceItem title={t("home.runtimePreferences.dnsIpv6")}>
+              <Switch
+                aria-label={t("home.runtimePreferences.dnsIpv6")}
+                checked={draft.dnsIpv6}
+                checkedChildren={t("runtime.on")}
+                onChange={(dnsIpv6) => updateDraft({ dnsIpv6 })}
+                unCheckedChildren={t("runtime.off")}
+              />
+            </RuntimePreferenceItem>
+          </div>
 
-          <RuntimePreferenceItem title={t("home.runtimePreferences.dnsListen")}>
-            <Input
-              aria-label={t("home.runtimePreferences.dnsListen")}
-              onChange={(event) =>
-                updateDraft({ dnsListen: event.target.value })
-              }
-              placeholder="127.0.0.1:1053"
-              value={draft.dnsListen}
-            />
-          </RuntimePreferenceItem>
+          <div className={dnsInactive ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"} title={dnsInactive ? t("home.runtimePreferences.dnsDisabledHint") : undefined}>
+            <RuntimePreferenceItem title={t("home.runtimePreferences.dnsListen")}>
+              <Input
+                aria-label={t("home.runtimePreferences.dnsListen")}
+                onChange={(event) =>
+                  updateDraft({ dnsListen: event.target.value })
+                }
+                placeholder="127.0.0.1:1053"
+                value={draft.dnsListen}
+              />
+            </RuntimePreferenceItem>
+          </div>
 
-          <RuntimePreferenceItem
-            title={t("home.runtimePreferences.dnsEnhancedMode")}
-          >
-            <Select
-              aria-label={t("home.runtimePreferences.dnsEnhancedMode")}
-              onChange={(dnsEnhancedMode: DnsEnhancedMode) =>
-                updateDraft({ dnsEnhancedMode })
-              }
-              options={(["fake-ip", "redir-host"] as const).map((value) => ({
-                label: t(
-                  `home.runtimePreferences.dnsEnhancedModes.${value}`,
-                ),
-                value,
-              }))}
-              value={draft.dnsEnhancedMode}
-            />
-          </RuntimePreferenceItem>
+          <div className={dnsInactive ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"} title={dnsInactive ? t("home.runtimePreferences.dnsDisabledHint") : undefined}>
+            <RuntimePreferenceItem
+              title={t("home.runtimePreferences.dnsEnhancedMode")}
+            >
+              <Select
+                aria-label={t("home.runtimePreferences.dnsEnhancedMode")}
+                onChange={(dnsEnhancedMode: DnsEnhancedMode) =>
+                  updateDraft({ dnsEnhancedMode })
+                }
+                options={(["fake-ip", "redir-host"] as const).map((value) => ({
+                  label: t(
+                    `home.runtimePreferences.dnsEnhancedModes.${value}`,
+                  ),
+                  value,
+                }))}
+                value={draft.dnsEnhancedMode}
+              />
+            </RuntimePreferenceItem>
+          </div>
 
-          <RuntimePreferenceItem
-            title={t("home.runtimePreferences.dnsFakeIpRange")}
-          >
-            <Input
-              aria-label={t("home.runtimePreferences.dnsFakeIpRange")}
-              onChange={(event) =>
-                updateDraft({ dnsFakeIpRange: event.target.value })
-              }
-              value={draft.dnsFakeIpRange}
-            />
-          </RuntimePreferenceItem>
+          <div className={dnsInactive || draft.dnsEnhancedMode !== "fake-ip" ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"} title={dnsInactive ? t("home.runtimePreferences.dnsDisabledHint") : undefined}>
+            <RuntimePreferenceItem
+              title={t("home.runtimePreferences.dnsFakeIpRange")}
+            >
+              <Input
+                aria-label={t("home.runtimePreferences.dnsFakeIpRange")}
+                onChange={(event) =>
+                  updateDraft({ dnsFakeIpRange: event.target.value })
+                }
+                value={draft.dnsFakeIpRange}
+              />
+            </RuntimePreferenceItem>
+          </div>
 
-          <RuntimePreferenceItem
-            title={t("home.runtimePreferences.dnsFakeIpRange6")}
-          >
-            <Input
-              aria-label={t("home.runtimePreferences.dnsFakeIpRange6")}
-              onChange={(event) =>
-                updateDraft({ dnsFakeIpRange6: event.target.value })
-              }
-              value={draft.dnsFakeIpRange6}
-            />
-          </RuntimePreferenceItem>
+          <div className={dnsInactive || draft.dnsEnhancedMode !== "fake-ip" ? "runtime-dependent-block is-inactive" : "runtime-dependent-block"} title={dnsInactive ? t("home.runtimePreferences.dnsDisabledHint") : undefined}>
+            <RuntimePreferenceItem
+              title={t("home.runtimePreferences.dnsFakeIpRange6")}
+            >
+              <Input
+                aria-label={t("home.runtimePreferences.dnsFakeIpRange6")}
+                onChange={(event) =>
+                  updateDraft({ dnsFakeIpRange6: event.target.value })
+                }
+                value={draft.dnsFakeIpRange6}
+              />
+            </RuntimePreferenceItem>
+          </div>
         </div>
       </RuntimePreferenceSection>
 
@@ -140,7 +151,7 @@ export function RuntimeDnsPreferences({
         helpTopic="runtimeDnsMerge"
         title={t("home.runtimePreferences.sections.dnsResources")}
       >
-        <div className="runtime-dns-resources-grid">
+        <div className={`runtime-dns-resources-grid${dnsInactive ? " is-dns-inactive" : ""}`}>
           <RuntimeYamlResourceEditor
             enabled={draft.dnsNameserverEnabled}
             field="dns.nameserver"

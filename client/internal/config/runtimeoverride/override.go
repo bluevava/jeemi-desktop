@@ -238,11 +238,12 @@ func applyStringSequence(root *yaml.Node, path string, values []string, mode str
 	seen := make(map[string]struct{}, len(base.Content)+len(local.Content))
 	for _, source := range [][]*yaml.Node{base.Content, local.Content} {
 		for _, item := range source {
-			identity, encodeErr := document.EncodeValue(item)
+			identity, encodeErr := sequenceIdentity(item)
 			if encodeErr != nil {
 				return encodeErr
 			}
-			if _, exists := seen[identity]; exists {
+			// Other fields may still reference an anchor in this list.
+			if _, exists := seen[identity]; exists && item.Anchor == "" {
 				continue
 			}
 			seen[identity] = struct{}{}
@@ -250,6 +251,20 @@ func applyStringSequence(root *yaml.Node, path string, values []string, mode str
 		}
 	}
 	return document.SetMappingPath(root, path, merged)
+}
+
+// Compare the actual string, independent of YAML quoting or comments. Keep
+// the source node itself when appending so its presentation is preserved.
+func sequenceIdentity(item *yaml.Node) (string, error) {
+	value := item
+	if item.Kind == yaml.AliasNode && item.Alias != nil {
+		value = item.Alias
+	}
+	if value.Kind == yaml.ScalarNode && value.ShortTag() == "!!str" {
+		return "str:" + value.Value, nil
+	}
+	encoded, err := document.EncodeValue(item)
+	return "yaml:" + encoded, err
 }
 
 func applyStringMapping(root *yaml.Node, path, contents, mode string) error {

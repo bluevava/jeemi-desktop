@@ -1,11 +1,22 @@
 import { useMemo, useState } from "react";
-import { Alert, Button, Input, Modal, Select, Space, Table, Tabs } from "antd";
+import {
+  Alert,
+  Button,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Table,
+  Tabs,
+  Tooltip,
+} from "antd";
 import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   DeleteOutlined,
   EditOutlined,
   PlusOutlined,
+  SearchOutlined,
 } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 import {
@@ -62,12 +73,13 @@ export function RulePayloadEditor({
       return { rules: [], invalid: true };
     }
   }, [value]);
+  const filtering = search.trim() !== "";
   const rows = useMemo(
     () =>
       parsed.rules
         .map((rule, index) => ({ rule, index }))
         .filter(({ rule }) =>
-          rule.toLowerCase().includes(search.toLowerCase()),
+          rule.toLowerCase().includes(search.trim().toLowerCase()),
         ),
     [parsed.rules, search],
   );
@@ -105,27 +117,32 @@ export function RulePayloadEditor({
                     title={t("offlineConfig.invalidPayload")}
                   />
                 ) : null}
-                <Space wrap>
-                  <Input.Search
-                    aria-label={t("offlineConfig.search")}
-                    placeholder={t("offlineConfig.search")}
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    allowClear
-                  />
+                <div className="rule-payload-toolbar">
+                  <div className="rule-payload-toolbar-left">
+                    <Input
+                      aria-label={t("offlineConfig.search")}
+                      placeholder={t("offlineConfig.search")}
+                      prefix={<SearchOutlined />}
+                      variant="filled"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      allowClear
+                    />
+                    <span className="rule-payload-count">
+                      {t("offlineConfig.ruleCount", {
+                        count: parsed.rules.length,
+                      })}
+                    </span>
+                  </div>
                   <Button
+                    type="primary"
                     icon={<PlusOutlined />}
                     disabled={parsed.invalid || parsed.rules.length >= 20000}
                     onClick={() => begin()}
                   >
                     {t("offlineConfig.addRule")}
                   </Button>
-                  <span>
-                    {t("offlineConfig.ruleCount", {
-                      count: parsed.rules.length,
-                    })}
-                  </span>
-                </Space>
+                </div>
                 <Table
                   size="small"
                   rowKey="index"
@@ -136,62 +153,107 @@ export function RulePayloadEditor({
                     {
                       title: "#",
                       width: 54,
-                      render: (_, row) => row.index + 1,
-                    },
-                    {
-                      title: t("offlineConfig.rule"),
-                      dataIndex: "rule",
-                      render: (rule: string) => (
-                        <span
-                          style={{
-                            overflowWrap: "anywhere",
-                            whiteSpace: "pre-wrap",
-                          }}
-                        >
-                          {rule}
+                      render: (_, row) => (
+                        <span className="rule-payload-index">
+                          {row.index + 1}
                         </span>
                       ),
                     },
                     {
+                      title: t("offlineConfig.rule"),
+                      dataIndex: "rule",
+                      render: (rule: string) => {
+                        if (behavior === "classical") {
+                          const comma = rule.indexOf(",");
+                          if (comma > 0) {
+                            const ruleType = rule.slice(0, comma).trim();
+                            const ruleVal = rule.slice(comma + 1).trim();
+                            return (
+                              <div className="rule-payload-classical-cell">
+                                <span className="rule-payload-type-pill">
+                                  {ruleType}
+                                </span>
+                                <span className="rule-payload-value-text">
+                                  {ruleVal}
+                                </span>
+                              </div>
+                            );
+                          }
+                        }
+                        return (
+                          <span className="rule-payload-value-text">
+                            {rule}
+                          </span>
+                        );
+                      },
+                    },
+                    {
                       title: t("offlineConfig.actions"),
-                      width: 148,
+                      width: 140,
                       render: (_, row) => (
                         <Space size={0}>
                           <Button
                             type="text"
+                            size="small"
                             icon={<EditOutlined />}
                             aria-label={t("offlineConfig.editRule")}
                             onClick={() => begin(row.index)}
                           />
-                          <Button
-                            type="text"
-                            icon={<ArrowUpOutlined />}
-                            disabled={row.index === 0}
-                            aria-label={t("offlineConfig.moveUp")}
-                            onClick={() =>
-                              mutate({
-                                type: "move",
-                                index: row.index,
-                                to: row.index - 1,
-                              })
+                          <Tooltip
+                            title={
+                              filtering
+                                ? t("offlineConfig.searchMoveDisabled")
+                                : t("offlineConfig.moveUp")
                             }
-                          />
-                          <Button
-                            type="text"
-                            icon={<ArrowDownOutlined />}
-                            disabled={row.index === parsed.rules.length - 1}
-                            aria-label={t("offlineConfig.moveDown")}
-                            onClick={() =>
-                              mutate({
-                                type: "move",
-                                index: row.index,
-                                to: row.index + 1,
-                              })
+                          >
+                            <span>
+                              <Button
+                                type="text"
+                                size="small"
+                                icon={<ArrowUpOutlined />}
+                                disabled={filtering || row.index === 0}
+                                aria-label={t("offlineConfig.moveUp")}
+                                onClick={() =>
+                                  mutate({
+                                    type: "move",
+                                    index: row.index,
+                                    to: row.index - 1,
+                                  })
+                                }
+                              />
+                            </span>
+                          </Tooltip>
+                          <Tooltip
+                            title={
+                              filtering
+                                ? t("offlineConfig.searchMoveDisabled")
+                                : t("offlineConfig.moveDown")
                             }
-                          />
+                          >
+                            <span>
+                              <Button
+                                type="text"
+                                size="small"
+                                icon={<ArrowDownOutlined />}
+                                disabled={
+                                  filtering ||
+                                  row.index === parsed.rules.length - 1
+                                }
+                                aria-label={t("offlineConfig.moveDown")}
+                                onClick={() =>
+                                  mutate({
+                                    type: "move",
+                                    index: row.index,
+                                    to: row.index + 1,
+                                  })
+                                }
+                              />
+                            </span>
+                          </Tooltip>
                           <Button
                             danger
                             type="text"
+                            size="small"
                             icon={<DeleteOutlined />}
                             aria-label={t("offlineConfig.deleteRule")}
                             onClick={() =>
@@ -256,16 +318,23 @@ export function RulePayloadEditor({
             <label>
               <span>{t("offlineConfig.ruleType")}</span>
               <Select
+                showSearch
+                optionFilterProp="label"
                 value={editing?.type}
                 options={[
                   ...new Set([...types, editing?.type || "DOMAIN-SUFFIX"]),
-                ].map((type) => ({ value: type }))}
+                ].map((type) => ({
+                  value: type,
+                  label: types.includes(type)
+                    ? t(`offlineConfig.ruleTypes.${type}`)
+                    : type,
+                }))}
                 onChange={(type) => editing && setEditing({ ...editing, type })}
               />
             </label>
           ) : null}
           <label>
-            <span>{t("offlineConfig.matchValue")}</span>
+            <span className="is-required">{t("offlineConfig.matchValue")}</span>
             <Input
               aria-label={t("offlineConfig.matchValue")}
               value={editing?.value || ""}

@@ -8,7 +8,7 @@ import (
 )
 
 // Only GUI-side code reads this metadata. The root helper independently checks
-// it against its own verified official download, never trusting these bytes.
+// it against its own release pin or verified official download.
 func TargetForExecutable(executable string) (Target, error) {
 	if !filepath.IsAbs(executable) || filepath.Base(executable) != "mihomo" {
 		return Target{}, Failure("core_unverified")

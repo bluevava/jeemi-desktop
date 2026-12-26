@@ -214,7 +214,7 @@ func newService(dataDirectory, configurationDirectory string) (*Service, error) 
 		scriptFetcher:   &localscript.HTTPFetcher{},
 		configResources: configResources,
 		chainProxies:    chainProxies,
-		chainFetcher:    subscription.NewHTTPFetcher(),
+		chainFetcher:    subscription.NewNodeSourceFetcher(),
 		subscriptions:   subscriptions,
 		runtimeManager:  runtimeManager,
 		resolvedConfigs: resolvedConfigs,

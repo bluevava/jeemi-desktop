@@ -37,6 +37,9 @@ type snapshot struct {
 type recoveryState struct {
 	Version  int      `json:"version"`
 	Snapshot snapshot `json:"snapshot"`
+	// Windows records exactly what it installed, including partial writes.
+	Applied *snapshot `json:"applied,omitempty"`
+	TUN     bool      `json:"tun,omitempty"`
 }
 
 type backend interface {
@@ -85,6 +88,9 @@ func (m *manager) Apply(ctx context.Context, preferences runtimeconfig.Preferenc
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if platform, ok := m.backend.(guardedBackend); ok {
+		return m.applyManual(ctx, platform, proxyServer)
+	}
 	state, exists, err := m.loadState()
 	if err != nil {
 		return err
@@ -131,12 +137,22 @@ func (m *manager) rollback(state recoveryState) error {
 }
 
 func (m *manager) restoreState(ctx context.Context, state recoveryState) error {
-	if err := m.backend.Restore(ctx, state.Snapshot); err != nil {
-		return fmt.Errorf("restore system proxy: %w", err)
+	var restoreErr error
+	if state.Applied != nil {
+		restoreErr = m.restoreGuarded(ctx, state)
+	} else {
+		restoreErr = m.backend.Restore(ctx, state.Snapshot)
+	}
+	if restoreErr != nil {
+		return fmt.Errorf("restore system proxy: %w", restoreErr)
 	}
 	if err := m.backend.Notify(ctx); err != nil {
 		return fmt.Errorf("notify restored system proxy: %w", err)
 	}
+	return m.discardJournal()
+}
+
+func (m *manager) discardJournal() error {
 	if err := os.Remove(m.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove system proxy recovery state: %w", err)
 	}
@@ -152,7 +168,7 @@ func (m *manager) loadState() (recoveryState, bool, error) {
 		return recoveryState{}, false, fmt.Errorf("read system proxy recovery state: %w", err)
 	}
 	var state recoveryState
-	if err := json.Unmarshal(contents, &state); err != nil || (state.Version != 1 && state.Version != 2) {
+	if err := json.Unmarshal(contents, &state); err != nil || !validRecovery(state) {
 		return recoveryState{}, false, fmt.Errorf("system proxy recovery state is invalid")
 	}
 	return state, true, nil
